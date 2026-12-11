@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>QA Auto — Rapport</title></head>
+<body>
+  <header><h1>Rapport</h1></header>
+  <nav><a href="index.html">Accueil</a></nav>
+  <main>
+    <h2 id="montant"></h2>
+    <h2 id="compteur"></h2>
+    <table>
+      <thead><tr><th>Libellé</th><th>Valeur</th></tr></thead>
+      <tbody><tr><td>Encaissements</td><td>1</td></tr></tbody>
+    </table>
+  </main>
+  <script>
+    document.getElementById('montant').textContent =
+      (Math.random() * 1000).toFixed(2) + ' XOF';
+    document.getElementById('compteur').textContent =
+      Math.floor(Math.random() * 20) + ' notification(s)';
+  </script>
+</body>
+</html>

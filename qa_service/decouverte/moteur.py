@@ -88,6 +88,7 @@ class Decouvreur:
         self._callback = journal or (lambda _t: None)
         self._lignes: list[str] = []
         self._erreurs: list[str] = []
+        self._erreurs_detail: dict[str, dict] = {}
         self._requetes: list[dict] = []
         parties = urlsplit(options.url)
         self._origine = f"{parties.scheme}://{parties.netloc}"
@@ -114,6 +115,7 @@ class Decouvreur:
                                       actif=self.options.verrou)
             verrou.installer(contexte)
             page = contexte.new_page()
+            contexte.on("page", lambda nouvelle: self._ignorer_onglet(nouvelle, page))
             page.set_default_timeout(10000)
             page.on("response", self._sur_reponse)
 
@@ -125,7 +127,8 @@ class Decouvreur:
                 contexte.close()
                 navigateur.close()
 
-        score = notation.calculer(graphe, liste_parcours, verrou, self._erreurs)
+        score = notation.calculer(graphe, liste_parcours, verrou, self._erreurs,
+                                  list(self._erreurs_detail.values()))
         resultat = self._resultat(graphe, liste_parcours, score, verrou)
         self._ecrire(dossier, resultat)
         self._journal(f"Découverte terminée : {graphe.statistiques()['noeuds']} écran(s), "
@@ -144,17 +147,32 @@ class Decouvreur:
 
     def _sur_reponse(self, response):
         try:
-            type_ressource = response.request.resource_type
+            request = response.request
+            type_ressource = request.resource_type
             if type_ressource in ("xhr", "fetch"):
                 self._requetes.append({
-                    "methode": response.request.method,
+                    "methode": request.method,
                     "url": response.url,
                     "statut": response.status,
                 })
             if response.status >= 400:
-                message = f"HTTP {response.status} : {response.request.method} {response.url}"
-                if not any(c in message for c in self.options.erreurs_connues):
+                message = f"HTTP {response.status} : {request.method} {response.url}"
+                if any(c in message for c in self.options.erreurs_connues):
+                    return
+                cle = f"{request.method} {response.url} {response.status}"
+                entree = self._erreurs_detail.get(cle)
+                if entree is None:
+                    entree = {
+                        "message": message,
+                        "methode": request.method,
+                        "url": response.url,
+                        "statut": response.status,
+                        "document": type_ressource == "document",
+                        "occurrences": 0,
+                    }
+                    self._erreurs_detail[cle] = entree
                     self._erreurs.append(message)
+                entree["occurrences"] += 1
         except Exception:
             pass
 
@@ -227,6 +245,10 @@ class Decouvreur:
                 if not self._cliquer(page, action):
                     continue
                 nouvelle = self._decrire(page)
+                if self._ecran_vide(nouvelle):
+                    self._journal(f"  écran vide ignoré (via {action['texte'][:40] or action['kind']})")
+                    self._revenir(page, noeud)
+                    continue
                 etape = {"texte": action["texte"], "kind": action["kind"],
                          "href": action.get("href", ""), "type": action["type"]}
                 cible, nouveau = graphe.obtenir_ou_ajouter(nouvelle, profondeur + 1,
@@ -328,12 +350,60 @@ class Decouvreur:
             return False
 
     # ------------------------------------------------------------------ outils
-    def _decrire(self, page) -> dict:
+    def _decrire(self, page, stabiliser: bool = True) -> dict:
+        """Décrit l'écran, en laissant une chance aux données de finir d'arriver.
+
+        Un tableau encore vide juste après un clic produisait un faux écran
+        « liste vide » qui doublait l'écran réel. On redemande la description
+        tant que le chargement est plausible, et on garde la plus complète.
+        """
         description = capture.decrire_page(page)
+        if stabiliser and self._chargement_probable(description):
+            for _ in range(3):
+                page.wait_for_timeout(350)
+                seconde = capture.decrire_page(page)
+                if self._poids(seconde) > self._poids(description):
+                    description = seconde
+                if not self._chargement_probable(description):
+                    break
         for action in description.get("actions", []):
             type_, sure, raison = classif.classifier(action)
             action.update({"type": type_, "sure": sure, "raison": raison})
         return description
+
+    @staticmethod
+    def _poids(description: dict) -> tuple[int, int, int]:
+        lignes = sum(int(t.get("lignes") or 0) for t in description.get("tableaux", []))
+        return (lignes, len(description.get("actions", [])), len(description.get("formulaires", [])))
+
+    def _chargement_probable(self, description: dict) -> bool:
+        if not any(not (t.get("lignes") or 0) for t in description.get("tableaux", [])):
+            return False
+        texte = (description.get("texte") or "").lower()
+        if any(t.lower() in texte for t in self.options.texte_chargement if t):
+            return True
+        return not any(mot in texte for mot in ("aucun", "aucune", "vide", "no data", "pas de "))
+
+    @staticmethod
+    def _ecran_vide(description: dict) -> bool:
+        """Un écran sans titre, sans action, sans formulaire et sans tableau n'apporte rien."""
+        if (description.get("actions") or description.get("formulaires")
+                or description.get("tableaux") or description.get("dialogues")):
+            return False
+        if any(empreinte.titre_informatif(t) for t in description.get("titres", [])):
+            return False
+        return len((description.get("texte") or "").strip()) < 40
+
+    def _ignorer_onglet(self, nouvelle, principale):
+        """Un clic a ouvert un onglet externe (paiement, aide…) : on le referme."""
+        if nouvelle is principale:
+            return
+        try:
+            url = nouvelle.url
+            nouvelle.close()
+            self._journal(f"Onglet externe fermé : {(url or 'about:blank')[:80]}")
+        except Exception:
+            pass
 
     def _capturer(self, page, identifiant: str, dossier: pathlib.Path):
         if not self.options.captures:
@@ -362,6 +432,7 @@ class Decouvreur:
             "score": score,
             "verrou": verrou.resume(),
             "erreurs": self._erreurs,
+            "erreurs_detail": sorted(self._erreurs_detail.values(), key=lambda e: -e["occurrences"]),
             "requetes_observees": self._requetes[-200:],
             "journal": self.journal_lignes,
         }
@@ -376,7 +447,7 @@ class Decouvreur:
         (dossier / "decouverte.json").write_text(
             json.dumps({cle: resultat[cle] for cle in
                         ("version", "date", "url", "config", "score", "parcours_statistiques",
-                         "erreurs", "requetes_observees", "journal")},
+                         "erreurs", "erreurs_detail", "requetes_observees", "journal")},
                        ensure_ascii=False, indent=2), encoding="utf-8")
         (dossier / "verrou.json").write_text(
             json.dumps(resultat["verrou"], ensure_ascii=False, indent=2), encoding="utf-8")

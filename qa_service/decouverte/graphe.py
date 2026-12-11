@@ -79,9 +79,12 @@ class Graphe:
 
 
 def _titre(description: dict) -> str:
-    titres = [t for t in description.get("titres", []) if t]
+    titres = [t for t in description.get("titres", []) if empreinte.titre_informatif(t)]
     if not titres:
-        return (description.get("titre_document") or description.get("url") or "")[:100]
+        document = description.get("titre_document") or ""
+        if empreinte.titre_informatif(document):
+            return document[:100]
+        return (document or description.get("url") or "")[:100]
     # Un panneau ou un formulaire déplié porte souvent son propre titre :
     # on garde le titre de page et on ajoute le titre le plus spécifique.
     if len(titres) > 1 and titres[-1] != titres[0] and len(titres[-1]) <= 60:

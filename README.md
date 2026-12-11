@@ -42,8 +42,11 @@ Il répond à la question « que sait-on faire sur cette application ? » avant 
 - Rejoue le chemin d'actions de chaque écran : les panneaux et formulaires dépliés, qui n'ont pas d'URL propre, sont donc explorés.
 - Construit un graphe d'états et en extrait des **parcours candidats** (`consultation`, `formulaire`, `assistant`, `gestion`)
   avec criticité, confiance, oracle et source.
+- Ne compte qu'une fois le même écran : les titres qui ne sont que des données
+  (montants, compteurs, dates) et les tableaux encore en chargement ne créent pas de doublon.
 - Calcule un **score de complétude** : couverture des actions sûres (40 %), des formulaires (20 %),
-  stabilité (20 %), richesse des parcours (20 %).
+  stabilité (20 %), richesse des parcours (20 %). La stabilité ne compte que les erreurs du document ;
+  les erreurs de requêtes de fond sont regroupées avec leur nombre d'occurrences.
 
 Aucune écriture n'atteint le serveur : le verrou réseau du moteur bloque `POST`, `PUT`, `PATCH`, `DELETE`,
 sauf la connexion et les POST de lecture déclarés dans le profil.

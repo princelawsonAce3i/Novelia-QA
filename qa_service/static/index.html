@@ -225,7 +225,9 @@ async function afficherResultat(id) {
     zone.append(el('div', { class: 'detail-echec' },
       el('strong', {}, `Score de découverte : ${d.score.global}/100`), '\n',
       `Écrans ${c.noeuds} · Actions ${c.actions_cliquees}/${c.actions_sures_detectees} · ` +
-      `Formulaires ${c.formulaires} · Parcours ${c.parcours} · Écritures bloquées ${c.requetes_bloquees}`));
+      `Formulaires ${c.formulaires} · Parcours ${c.parcours} · ` +
+      `Erreurs ${c.erreurs} (${c.erreurs_occurrences} occurrences) · ` +
+      `Écritures bloquées ${c.requetes_bloquees}`));
     if (e.liens.parcours) {
       const pp = await api(e.liens.parcours);
       const liste = el('div', { class: 'grille' });

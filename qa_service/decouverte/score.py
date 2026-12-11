@@ -3,8 +3,12 @@
 Quatre composantes, toutes mesurables, pour ne pas prétendre avoir « tout vu » :
   - couverture des actions sûres   (cliquées / détectées)       40 %
   - couverture des formulaires     (décrits / rencontrés)       20 %
-  - stabilité                      (états sans erreur)          20 %
+  - stabilité                      (écrans chargés sans erreur) 20 %
   - richesse des parcours          (parcours / écrans)          20 %
+
+La stabilité ne compte que les erreurs du document lui-même. Les erreurs de
+requêtes de fond (graphiques, compteurs) sont conservées dans le rapport, avec
+leur nombre d'occurrences, mais elles ne font pas croire que l'exploration a échoué.
 """
 from __future__ import annotations
 
@@ -13,7 +17,8 @@ def _borne(valeur: float) -> float:
     return max(0.0, min(1.0, valeur))
 
 
-def calculer(graphe, parcours: list[dict], verrou, erreurs: list[str]) -> dict:
+def calculer(graphe, parcours: list[dict], verrou, erreurs: list[str],
+             erreurs_detail: list[dict] | None = None) -> dict:
     stats = graphe.statistiques()
 
     actions_sures = {
@@ -33,9 +38,16 @@ def calculer(graphe, parcours: list[dict], verrou, erreurs: list[str]) -> dict:
     formulaires_decrits = [f for f in formulaires if f.get("champs")]
     couverture_formulaires = len(formulaires_decrits) / len(formulaires) if formulaires else 1.0
 
-    erreurs_http = [e for e in erreurs if "HTTP" in e or "JavaScript" in e]
-    stabilite = 1.0 - _borne(len(erreurs_http) / max(1, stats["noeuds"] * 2))
+    if erreurs_detail is not None:
+        erreurs_document = [e for e in erreurs_detail if e.get("document")]
+        total_erreurs = len(erreurs_detail)
+        occurrences = sum(int(e.get("occurrences") or 0) for e in erreurs_detail)
+    else:
+        erreurs_document = [e for e in erreurs if "HTTP" in e or "JavaScript" in e]
+        total_erreurs = len(erreurs_document)
+        occurrences = total_erreurs
 
+    stabilite = 1.0 - _borne(len(erreurs_document) / max(1, stats["noeuds"]))
     richesse = _borne(len(parcours) / max(1, stats["noeuds"]))
 
     global_ = round(100 * (0.4 * couverture_actions + 0.2 * couverture_formulaires
@@ -54,7 +66,9 @@ def calculer(graphe, parcours: list[dict], verrou, erreurs: list[str]) -> dict:
             "actions_cliquees": len(actions_cliquees),
             "actions_sures_detectees": len(actions_sures),
             "parcours": len(parcours),
-            "erreurs": len(erreurs_http),
+            "erreurs": total_erreurs,
+            "erreurs_occurrences": occurrences,
+            "erreurs_document": len(erreurs_document),
             "requetes_bloquees": len(verrou.bloquees) if verrou else 0,
         },
     }

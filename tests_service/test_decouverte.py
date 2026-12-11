@@ -70,6 +70,22 @@ def test_l_empreinte_ignore_les_donnees_qui_changent():
     assert empreinte.signature(base) == empreinte.signature(autre)
 
 
+def test_un_widget_qui_apparait_selon_les_donnees_ne_cree_pas_de_doublon():
+    base = {
+        "url": "https://app.test/home",
+        "titres": ["Tableau de bord", "Montant total des paiements",
+                   "Balance des paiements", "Liste des 10 dernières transactions"],
+        "formulaires": [], "tableaux": [{"colonnes": ["Produit", "Montant"]}],
+        "actions": [{"texte": "Rafraîchir"}], "dialogues": [],
+    }
+    autre = copy.deepcopy(base)
+    autre["titres"] = ["Tableau de bord", "Nombre de factures payées",
+                       "Statistiques par mode de paiement",
+                       "Montant total des paiements", "Balance des paiements",
+                       "Liste des 10 dernières transactions"]
+    assert empreinte.signature(base) == empreinte.signature(autre)
+
+
 def test_deux_ecrans_differents_ont_des_empreintes_differentes():
     a = {"url": "https://app.test/a", "titres": ["A"], "formulaires": [], "tableaux": [],
          "actions": [], "dialogues": []}
@@ -149,6 +165,41 @@ def test_les_artefacts_sont_ecrits_et_relus(exploration):
         json.loads(chemin.read_text(encoding="utf-8"))
     carte = json.loads((dossier / "carte.json").read_text(encoding="utf-8"))
     assert carte["noeuds"] == resultat["carte"]["noeuds"]
+
+
+# --------------------------------------------------------- stabilité du score
+class _GrapheMinimal:
+    def __init__(self):
+        self.noeuds = {
+            "n1": {"id": "n1", "titre": "Accueil", "profondeur": 0, "actions": [],
+                   "formulaires": [], "tableaux": [], "dialogues": []},
+        }
+        self.aretes = []
+
+    def statistiques(self):
+        return {"noeuds": len(self.noeuds), "aretes": 0, "actions_detectees": 0,
+                "actions_sures": 0, "formulaires": 0, "tableaux": 0, "dialogues": 0}
+
+
+def test_les_erreurs_de_fond_ne_font_pas_chuter_la_stabilite():
+    from qa_service.decouverte import score as notation
+
+    detail = [{"message": "HTTP 403 : POST /chart", "methode": "POST", "url": "/chart",
+               "statut": 403, "document": False, "occurrences": 323}]
+    resultat = notation.calculer(_GrapheMinimal(), [], None, ["HTTP 403 : POST /chart"], detail)
+    assert resultat["composantes"]["stabilite"] == 100
+    assert resultat["compteurs"]["erreurs"] == 1
+    assert resultat["compteurs"]["erreurs_occurrences"] == 323
+
+
+def test_une_erreur_de_document_fait_chuter_la_stabilite():
+    from qa_service.decouverte import score as notation
+
+    detail = [{"message": "HTTP 500 : GET /page", "methode": "GET", "url": "/page",
+               "statut": 500, "document": True, "occurrences": 1}]
+    resultat = notation.calculer(_GrapheMinimal(), [], None, ["HTTP 500 : GET /page"], detail)
+    assert resultat["composantes"]["stabilite"] == 0
+    assert resultat["compteurs"]["erreurs_document"] == 1
 
 
 def test_le_minage_ne_produit_pas_de_doublons():
