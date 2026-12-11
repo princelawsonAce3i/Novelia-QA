@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>QA Auto — Projets</title></head>
+<body>
+  <header><h1>Projets</h1></header>
+  <nav><a href="app.html">Espace client</a></nav>
+  <main>
+    <table>
+      <thead><tr><th>Nom</th><th>Client</th><th>Statut</th></tr></thead>
+      <tbody>
+        <tr><td>Projet A</td><td>ACE3I</td><td>En cours</td></tr>
+        <tr><td>Projet B</td><td>Novelia</td><td>Terminé</td></tr>
+      </tbody>
+    </table>
+    <button onclick="document.getElementById('bloc').style.display='block'">Nouveau projet</button>
+    <section id="bloc" style="display:none">
+      <h2>Nouveau projet</h2>
+      <form method="post" action="/projets">
+        <label for="nom">Nom</label>
+        <input id="nom" name="nom" type="text" required>
+        <label for="client">Client</label>
+        <input id="client" name="client" type="text" required>
+        <button type="submit">Créer</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
