@@ -1,0 +1,12 @@
+# Dépendances directes, épinglées : une mise à jour se décide, elle ne s'impose pas.
+playwright==1.65.3
+pytest==9.2.0
+pytest-playwright==0.10.0
+pytest-html==4.2.0
+python-dotenv==1.2.4
+fastapi==0.166.0
+uvicorn==0.56.0
+pywin32==312
+mitmproxy==12.3.1
+claude-agent-sdk==0.2.191
+jsonschema==4.26.0

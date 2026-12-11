@@ -1,0 +1,28 @@
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Environnements Python
+.venv/
+venv/
+
+# Sorties et données d'exécution (jamais versionnées)
+rapports/
+qa-runs/
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Tests générés par l'IA et packs acceptés (reproductibles, pas du code source)
+tests/propositions/
+tests/packs/
+
+# Divers
+node_modules/

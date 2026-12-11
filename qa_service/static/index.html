@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Auto</title>
+<style>
+  :root { --bleu:#2f3c9e; --orange:#e8772e; --vert:#2e9e5b; --rouge:#d04545; --gris:#6b7280; --fond:#f5f6fa; --bord:#dde1ea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--fond); color:#1f2430; }
+  header { background:var(--bleu); color:#fff; padding:14px 28px; display:flex; align-items:baseline; gap:16px; }
+  header h1 { margin:0; font-size:20px; }
+  header span { opacity:.8; font-size:13px; }
+  main { max-width:1200px; margin:0 auto; padding:24px 28px 60px; display:grid; gap:24px; }
+  section { background:#fff; border:1px solid var(--bord); border-radius:8px; padding:18px 20px; }
+  h2 { margin:0 0 14px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--bord); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--gris); font-weight:600; }
+  button { font:inherit; border:1px solid var(--bord); background:#fff; border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.principal { background:var(--bleu); color:#fff; border-color:var(--bleu); }
+  button.lancer { background:var(--orange); color:#fff; border-color:var(--orange); }
+  button.danger { color:var(--rouge); }
+  button:disabled { opacity:.5; cursor:default; }
+  form { display:grid; grid-template-columns:repeat(2, 1fr); gap:12px 20px; }
+  form .plein { grid-column:1 / -1; }
+  label { display:grid; gap:4px; font-size:13px; color:#374151; }
+  label small { color:var(--gris); }
+  input, select { font:inherit; padding:7px 9px; border:1px solid var(--bord); border-radius:6px; }
+  details summary { cursor:pointer; color:var(--bleu); margin:4px 0; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; background:#eef0f6; }
+  .ok { background:#e3f4ea; color:var(--vert); } .ko { background:#fbe7e7; color:var(--rouge); }
+  .attente { background:#fff2e6; color:var(--orange); } .verrou { background:#eceffd; color:var(--bleu); }
+  pre#journal { background:#111827; color:#d1d5db; padding:12px 14px; border-radius:6px; height:320px; overflow:auto; font-size:12px; margin:0; white-space:pre-wrap; }
+  .vide { color:var(--gris); font-style:italic; }
+  .detail-echec { background:#fff8f8; border-left:3px solid var(--rouge); padding:8px 12px; margin:8px 0; white-space:pre-wrap; font-size:12px; }
+  .grille { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:10px; margin-top:10px; }
+  .grille a { display:block; border:1px solid var(--bord); border-radius:6px; overflow:hidden; text-decoration:none; color:inherit; font-size:12px; }
+  .grille img { width:100%; height:110px; object-fit:cover; object-position:top; display:block; }
+  .grille span { display:block; padding:4px 6px; }
+  .note { font-size:12px; color:var(--gris); margin-top:10px; }
+</style>
+</head>
+<body>
+<header><h1>QA Auto</h1><span>Règles + IA — verrou lecture seule par profil (levé uniquement sur un environnement de test)</span></header>
+<main>
+
+<section>
+  <h2>Profils <button class="principal" id="btn-nouveau">+ Nouveau profil</button></h2>
+  <table><thead><tr><th>Nom</th><th>URL</th><th>Compte</th><th>Pack</th><th></th></tr></thead>
+  <tbody id="profils"></tbody></table>
+</section>
+
+<section id="bloc-form" hidden>
+  <h2 id="titre-form">Nouveau profil</h2>
+  <form id="form">
+    <input type="hidden" name="id">
+    <label>Nom <input name="nom" required placeholder="Novelia recette"></label>
+    <label>URL de l'application <input name="url" required placeholder="https://192.168.1.94"></label>
+    <label>Utilisateur <input name="utilisateur" autocomplete="off"></label>
+    <label>Mot de passe <small id="aide-mdp">chiffré sur ce PC, jamais réaffiché</small>
+      <input name="mot_de_passe" type="password" autocomplete="new-password"></label>
+    <label>Pack de tests
+      <select name="pack"><option value="generique">Générique (toute application)</option>
+      <option value="novelia">Novelia (générique + tests Novelia)</option></select></label>
+    <label>Lenteur des actions (ms) <input name="lenteur" type="number" min="0" max="5000" value="300"></label>
+    <label>Mode de test
+      <select name="mode"><option value="auto">Auto (règles, puis IA si le site est complexe)</option>
+      <option value="regles">Règles uniquement (sans IA)</option><option value="ia">IA</option></select></label>
+    <label>Agent IA
+      <select name="agent_ia"><option value="opencode">OpenCode</option><option value="claude">API Claude</option></select></label>
+    <label>Modèle IA <small>vide = modèle par défaut de l'agent</small><input name="modele_ia" placeholder="ex. anthropic/claude-sonnet-5-5"></label>
+    <div class="plein" style="display:flex; gap:24px; flex-wrap:wrap; align-items:center">
+      <label style="display:flex; gap:6px; align-items:center"><input type="checkbox" name="environnement_test"> Environnement de test</label>
+      <label style="display:flex; gap:6px; align-items:center"><input type="checkbox" name="verrou" checked> Verrou lecture seule
+        <small>(ne peut être retiré que sur un environnement de test)</small></label>
+    </div>
+    <details class="plein"><summary>Options avancées</summary>
+      <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px 20px; margin-top:10px">
+        <label>URL de connexion <small>vide = URL de l'application</small><input name="login_url"></label>
+        <label>Texte(s) de chargement <small>séparés par des virgules</small><input name="texte_chargement" placeholder="Traitement en cours"></label>
+        <label>Sélecteur identifiant <small>vide = détection auto</small><input name="sel_user" placeholder="#name"></label>
+        <label>Sélecteur mot de passe<input name="sel_pass" placeholder="#pass"></label>
+        <label>Sélecteur bouton connexion<input name="sel_submit" placeholder="#signupb"></label>
+        <label>POST de lecture autorisés <small>morceaux d'URL, virgules</small><input name="post_lecture" placeholder="/api/stats/"></label>
+        <label class="plein">Anomalies connues (ignorées mais signalées) <small>motifs, virgules</small><input name="erreurs_connues"></label>
+        <label class="plein">Écritures toujours interdites <small>morceaux d'URL bloqués même sans verrou (ex. validation de paiement)</small><input name="ecritures_interdites" placeholder="/paiements/valider"></label>
+      </div>
+    </details>
+    <div class="plein actions">
+      <button class="principal" type="submit">Enregistrer</button>
+      <button type="button" id="btn-annuler">Annuler</button>
+    </div>
+  </form>
+</section>
+
+<section>
+  <h2><span>Exécution <span id="exec-titre" class="vide"></span></span><span id="exec-statut"></span></h2>
+  <pre id="journal" class="vide">Lance un profil pour voir le journal en direct. Chrome s'ouvrira sur ce PC.</pre>
+  <div id="exec-resultat"></div>
+</section>
+
+<section>
+  <h2>Propositions de l'IA <small class="vide" style="font-weight:400">tests écrits par l'agent — rejoués seulement après ton accord</small></h2>
+  <table><thead><tr><th>#</th><th>Profil</th><th>Agent</th><th>Créée</th><th>Raison</th><th>Statut</th><th></th></tr></thead>
+  <tbody id="propositions"></tbody></table>
+  <div id="detail-proposition"></div>
+</section>
+
+<section>
+  <h2>Historique <button id="btn-rafraichir">Rafraîchir</button></h2>
+  <table><thead><tr><th>#</th><th>Profil</th><th>Début</th><th>Statut</th><th>Résultat</th><th>Rapports</th></tr></thead>
+  <tbody id="historique"></tbody></table>
+</section>
+
+<section>
+  <h2>Réglages — clés d'API <small class="vide" style="font-weight:400">chiffrées sur ce PC, jamais réaffichées</small></h2>
+  <div id="reglages" style="display:grid; gap:10px"></div>
+  <p class="note">OpenCode peut aussi utiliser les fournisseurs déjà configurés avec <code>opencode auth</code> ; l'agent Claude, ta connexion Claude locale.</p>
+</section>
+
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...enfants) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v == null) continue; else k === 'class' ? e.className = v : k.startsWith('on') ? e[k] = v : e.setAttribute(k, v);
+  for (const c of enfants) e.append(c instanceof Node ? c : document.createTextNode(c ?? ''));
+  return e;
+};
+async function api(url, options = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+  if (!r.ok) { const t = await r.text(); throw new Error(`${r.status} ${t}`); }
+  return r.status === 204 ? null : r.json();
+}
+const STATUTS = { en_attente: ['En attente', 'attente'], en_cours: ['En cours', 'attente'], termine: ['Terminé', 'ok'],
+                  erreur: ['Erreur', 'ko'], interrompu: ['Interrompu', 'ko'] };
+const badge = (texte, classe) => el('span', { class: 'badge ' + classe }, texte);
+
+// --- Profils -----------------------------------------------------------------
+async function chargerProfils() {
+  const liste = await api('/api/profils');
+  const tb = $('#profils'); tb.replaceChildren();
+  if (!liste.length) tb.append(el('tr', {}, el('td', { colspan: 5, class: 'vide' }, 'Aucun profil. Crée le premier avec « + Nouveau profil ».')));
+  for (const p of liste) {
+    tb.append(el('tr', {},
+      el('td', {}, el('strong', {}, p.nom)),
+      el('td', {}, p.url),
+      el('td', {}, (p.utilisateur || '—') + (p.mot_de_passe ? ' / ••••' : ' / (pas de mot de passe)')),
+      el('td', {}, badge(p.pack === 'novelia' ? 'Novelia' : 'Générique', 'verrou'), ' ',
+        badge({ auto: 'Auto', regles: 'Règles', ia: 'IA' }[p.mode] || 'Auto', ''), ' ',
+        p.verrou ? badge('🔒 Verrou', 'ok') : badge('Écritures permises', 'attente')),
+      el('td', {}, el('div', { class: 'actions' },
+        el('button', { class: 'lancer', onclick: () => lancer(p) }, '▶ Lancer'),
+        el('button', { onclick: () => generer(p), title: 'L\'agent IA explore le site et propose des tests' }, '✨ Générer (IA)'),
+        el('button', { onclick: () => editer(p) }, 'Modifier'),
+        el('button', { class: 'danger', onclick: () => supprimer(p) }, 'Supprimer')))));
+  }
+}
+function editer(p) {
+  const f = $('#form'); f.reset();
+  $('#bloc-form').hidden = false;
+  $('#titre-form').textContent = p ? `Modifier « ${p.nom} »` : 'Nouveau profil';
+  $('#aide-mdp').textContent = p ? 'laisser vide pour conserver l\'actuel' : 'chiffré sur ce PC, jamais réaffiché';
+  if (p) for (const [k, v] of Object.entries(p)) {
+    const champ = f.elements[k];
+    if (!champ || k === 'mot_de_passe') continue;
+    if (champ.type === 'checkbox') champ.checked = !!v; else champ.value = v ?? '';
+  }
+  f.elements.id.value = p ? p.id : '';
+  f.elements.nom.focus();
+}
+$('#btn-nouveau').onclick = () => editer(null);
+$('#btn-annuler').onclick = () => { $('#bloc-form').hidden = true; };
+$('#form').onsubmit = async ev => {
+  ev.preventDefault();
+  const f = ev.target, d = Object.fromEntries(new FormData(f));
+  const id = d.id; delete d.id; d.lenteur = Number(d.lenteur || 0);
+  d.verrou = f.elements.verrou.checked;
+  d.environnement_test = f.elements.environnement_test.checked;
+  if (!d.verrou && !d.environnement_test) { alert('Le verrou ne peut être retiré que sur un environnement de test.'); return; }
+  try {
+    await api(id ? `/api/profils/${id}` : '/api/profils', { method: id ? 'PUT' : 'POST', body: JSON.stringify(d) });
+    f.reset(); $('#bloc-form').hidden = true; chargerProfils();
+  } catch (e) { alert('Enregistrement impossible : ' + e.message); }
+};
+async function supprimer(p) {
+  if (!confirm(`Supprimer le profil « ${p.nom} » ? Son mot de passe chiffré sera effacé.`)) return;
+  await api(`/api/profils/${p.id}`, { method: 'DELETE' }); chargerProfils();
+}
+
+// --- Exécutions ----------------------------------------------------------------
+let flux = null;
+async function lancer(p) {
+  const e = await api(`/api/profils/${p.id}/lancer`, { method: 'POST' });
+  suivre(e.id, p.nom); chargerHistorique();
+}
+function suivre(id, nom) {
+  if (flux) flux.close();
+  const j = $('#journal'); j.textContent = ''; j.classList.remove('vide');
+  $('#exec-titre').textContent = `#${id} — ${nom}`;
+  $('#exec-statut').replaceChildren(badge('En cours', 'attente'));
+  $('#exec-resultat').replaceChildren();
+  flux = new EventSource(`/api/executions/${id}/flux`);
+  flux.onmessage = m => { j.textContent += JSON.parse(m.data) + '\n'; j.scrollTop = j.scrollHeight; };
+  flux.addEventListener('fin', () => { flux.close(); flux = null; afficherResultat(id); chargerHistorique(); });
+}
+async function afficherResultat(id) {
+  const e = await api(`/api/executions/${id}`);
+  const [t, c] = STATUTS[e.statut] || [e.statut, ''];
+  $('#exec-statut').replaceChildren(badge(t, c), ' ', badge(`${e.reussis} ✓  ${e.echecs} ✗  ${e.ignores} ignoré(s)`, e.echecs ? 'ko' : 'ok'));
+  const zone = $('#exec-resultat'); zone.replaceChildren();
+  const liens = el('div', { class: 'actions', style: 'margin:12px 0' });
+  for (const [nom, url] of Object.entries(e.liens)) liens.append(el('a', { href: url, target: '_blank' }, el('button', {}, nom)));
+  zone.append(liens);
+  for (const d of e.details) zone.append(el('div', { class: 'detail-echec' }, el('strong', {}, d.test), '\n', d.message));
+  if (e.liens.exploration) {
+    const pages = await api(e.liens.exploration);
+    const grille = el('div', { class: 'grille' });
+    for (const p of pages) {
+      const cls = { OK: 'ok', KO: 'ko', VERROU: 'verrou' }[p.etat];
+      grille.append(el('a', { href: `/rapports/${id}/${p.capture}`, target: '_blank', title: [...p.problemes, ...p.avertissements].join('\n') },
+        el('img', { src: `/rapports/${id}/${p.capture}`, loading: 'lazy', alt: '' }),
+        el('span', {}, badge(p.etat, cls), ' ', p.route)));
+    }
+    zone.append(el('h2', { style: 'margin-top:18px' }, `Pages explorées (${pages.length})`), grille);
+  }
+}
+async function chargerHistorique() {
+  const liste = await api('/api/executions');
+  const tb = $('#historique'); tb.replaceChildren();
+  if (!liste.length) tb.append(el('tr', {}, el('td', { colspan: 6, class: 'vide' }, 'Aucune exécution pour l\'instant.')));
+  for (const e of liste) {
+    const [t, c] = STATUTS[e.statut] || [e.statut, ''];
+    const rapports = el('div', { class: 'actions' });
+    for (const [nom, url] of Object.entries(e.liens)) rapports.append(el('a', { href: url, target: '_blank' }, nom));
+    tb.append(el('tr', {},
+      el('td', {}, el('a', { href: '#', onclick: ev => { ev.preventDefault(); voir(e); } }, `#${e.id}`)),
+      el('td', {}, e.profil_nom), el('td', {}, (e.debut || '').replace('T', ' ')),
+      el('td', {}, badge(t, c)),
+      el('td', {}, e.statut === 'termine' ? badge(`${e.reussis} ✓  ${e.echecs} ✗`, e.echecs ? 'ko' : 'ok') : ''),
+      el('td', {}, rapports)));
+  }
+}
+function voir(e) {
+  if (e.statut === 'en_cours' || e.statut === 'en_attente') return suivre(e.id, e.profil_nom);
+  suivre(e.id, e.profil_nom);  // relit le journal enregistré puis affiche le résultat
+}
+$('#btn-rafraichir').onclick = () => { chargerHistorique(); chargerPropositions(); };
+
+// --- Propositions de l'IA ----------------------------------------------------------
+const STATUTS_PROP = { en_cours: ['Génération…', 'attente'], a_valider: ['À valider', 'attente'], acceptee: ['Acceptée', 'ok'],
+                       rejetee: ['Rejetée', ''], echec: ['Échec', 'ko'] };
+async function generer(p) {
+  if (!confirm(`L'agent ${p.agent_ia === 'claude' ? 'Claude' : 'OpenCode'} va explorer « ${p.nom} » dans Chrome et écrire des tests.\n` +
+               `Le verrou ${p.verrou ? 'reste ACTIF (proxy)' : 'est levé (environnement de test)'}. Continuer ?`)) return;
+  const prop = await api(`/api/profils/${p.id}/generer`, { method: 'POST' });
+  suivre(prop.execution_id, `${p.nom} — génération IA`); chargerPropositions(); chargerHistorique();
+}
+async function chargerPropositions() {
+  const liste = await api('/api/propositions');
+  const tb = $('#propositions'); tb.replaceChildren();
+  if (!liste.length) tb.append(el('tr', {}, el('td', { colspan: 7, class: 'vide' }, 'Aucune proposition. Utilise « ✨ Générer (IA) » sur un profil.')));
+  for (const p of liste) {
+    const [t, c] = STATUTS_PROP[p.statut] || [p.statut, ''];
+    tb.append(el('tr', {},
+      el('td', {}, `#${p.id}`), el('td', {}, p.profil_nom), el('td', {}, p.agent),
+      el('td', {}, (p.creation || '').replace('T', ' ')), el('td', {}, p.raison), el('td', {}, badge(t, c)),
+      el('td', {}, el('button', { onclick: () => voirProposition(p.id) }, 'Voir'))));
+  }
+}
+async function voirProposition(id) {
+  const p = await api(`/api/propositions/${id}`);
+  const zone = $('#detail-proposition'); zone.replaceChildren();
+  const actions = el('div', { class: 'actions', style: 'margin:14px 0' });
+  const action = (texte, classe, url, apres) => el('button', { class: classe, onclick: async () => {
+    try { const r = await api(url, { method: 'POST' }); apres && apres(r); chargerPropositions(); voirProposition(id); }
+    catch (e) { alert(e.message); } } }, texte);
+  if (['a_valider', 'acceptee'].includes(p.statut))
+    actions.append(action('▶ Essayer', 'lancer', `/api/propositions/${id}/essayer`, e => suivre(e.id, `${p.profil_nom} — essai proposition #${id}`)));
+  if (p.statut === 'a_valider') {
+    actions.append(action('✓ Accepter (ajouter au pack)', 'principal', `/api/propositions/${id}/accepter`,
+      r => alert(`Ajouté au pack ${r.pack} :\n${r.fichiers.join('\n')}`)));
+    actions.append(action('Rejeter', 'danger', `/api/propositions/${id}/rejeter`));
+  }
+  if (p.execution_id) actions.append(el('a', { href: `/rapports/${p.execution_id}/journal.txt`, target: '_blank' }, el('button', {}, 'Journal de l\'agent')));
+  zone.append(el('h2', { style: 'margin-top:18px' }, `Proposition #${id} — ${p.profil_nom}`), actions);
+  if (p.proxy) {
+    const bloquees = p.proxy.requetes.filter(r => r.decision === 'bloquée').length;
+    zone.append(el('p', { class: 'note' }, `Proxy : ${p.proxy.requetes.length} écriture(s) vue(s), ${bloquees} bloquée(s).`));
+  }
+  for (const [nom, contenu] of Object.entries(p.fichiers))
+    zone.append(el('details', { open: nom === 'plan.md' ? '' : null },
+      el('summary', {}, nom), el('pre', { style: 'background:#f7f7fb; padding:10px; overflow:auto; font-size:12px; white-space:pre-wrap' }, contenu)));
+  if (!Object.keys(p.fichiers).length) zone.append(el('p', { class: 'vide' }, 'Aucun fichier produit pour l\'instant.'));
+}
+
+// --- Réglages ----------------------------------------------------------------------
+async function chargerReglages() {
+  const { secrets } = await api('/api/parametres');
+  const zone = $('#reglages'); zone.replaceChildren();
+  for (const [cle, present] of Object.entries(secrets)) {
+    const champ = el('input', { type: 'password', autocomplete: 'off', placeholder: present ? '•••• enregistrée' : 'non définie', style: 'flex:1' });
+    const enregistrer = async valeur => { await api('/api/parametres', { method: 'PUT', body: JSON.stringify({ cle, valeur }) }); chargerReglages(); };
+    zone.append(el('div', { class: 'actions', style: 'align-items:center' },
+      el('code', { style: 'width:200px' }, cle), champ, present ? badge('présente', 'ok') : badge('absente', ''),
+      el('button', { onclick: () => champ.value && enregistrer(champ.value) }, 'Enregistrer'),
+      present ? el('button', { class: 'danger', onclick: () => enregistrer('') }, 'Effacer') : ''));
+  }
+}
+chargerProfils(); chargerHistorique(); chargerPropositions(); chargerReglages();
+</script>
+</body>
+</html>
