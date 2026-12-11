@@ -128,7 +128,9 @@ def _avec_liens(e: dict) -> dict:
         nom: f"{base}/{fichier}"
         for nom, fichier in [("rapport", "rapport.html"), ("exploration", "exploration.json"),
                              ("verrou", "verrou.json"), ("formulaires", "formulaires.json"),
-                             ("proxy", "proxy.json"), ("journal", "journal.txt")]
+                             ("proxy", "proxy.json"), ("journal", "journal.txt"),
+                             ("carte", "carte.json"), ("parcours", "parcours.json"),
+                             ("decouverte", "decouverte.json")]
         if (dossier / fichier).exists()
     }
     return e
@@ -138,6 +140,16 @@ def _avec_liens(e: dict) -> dict:
 def api_lancer(profil_id: int):
     try:
         execution_id = executions.lancer(profil_id)
+    except KeyError:
+        raise HTTPException(404, "Profil introuvable")
+    return _avec_liens(profils.lire_execution(execution_id))
+
+
+@app.post("/api/profils/{profil_id}/decouvrir", status_code=202)
+def api_decouvrir(profil_id: int):
+    """Découverte automatique : carte des écrans, parcours candidats, score."""
+    try:
+        execution_id = executions.lancer(profil_id, "decouverte")
     except KeyError:
         raise HTTPException(404, "Profil introuvable")
     return _avec_liens(profils.lire_execution(execution_id))

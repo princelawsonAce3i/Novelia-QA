@@ -153,6 +153,7 @@ async function chargerProfils() {
         p.verrou ? badge('🔒 Verrou', 'ok') : badge('Écritures permises', 'attente')),
       el('td', {}, el('div', { class: 'actions' },
         el('button', { class: 'lancer', onclick: () => lancer(p) }, '▶ Lancer'),
+        el('button', { onclick: () => decouvrir(p), title: 'Explore le site en lecture seule et construit la carte des écrans et des parcours' }, '🧭 Découvrir'),
         el('button', { onclick: () => generer(p), title: 'L\'agent IA explore le site et propose des tests' }, '✨ Générer (IA)'),
         el('button', { onclick: () => editer(p) }, 'Modifier'),
         el('button', { class: 'danger', onclick: () => supprimer(p) }, 'Supprimer')))));
@@ -196,6 +197,10 @@ async function lancer(p) {
   const e = await api(`/api/profils/${p.id}/lancer`, { method: 'POST' });
   suivre(e.id, p.nom); chargerHistorique();
 }
+async function decouvrir(p) {
+  const e = await api(`/api/profils/${p.id}/decouvrir`, { method: 'POST' });
+  suivre(e.id, `${p.nom} — découverte`); chargerHistorique();
+}
 function suivre(id, nom) {
   if (flux) flux.close();
   const j = $('#journal'); j.textContent = ''; j.classList.remove('vide');
@@ -214,6 +219,24 @@ async function afficherResultat(id) {
   const liens = el('div', { class: 'actions', style: 'margin:12px 0' });
   for (const [nom, url] of Object.entries(e.liens)) liens.append(el('a', { href: url, target: '_blank' }, el('button', {}, nom)));
   zone.append(liens);
+  if (e.liens.decouverte) {
+    const d = await api(e.liens.decouverte);
+    const c = d.score.compteurs;
+    zone.append(el('div', { class: 'detail-echec' },
+      el('strong', {}, `Score de découverte : ${d.score.global}/100`), '\n',
+      `Écrans ${c.noeuds} · Actions ${c.actions_cliquees}/${c.actions_sures_detectees} · ` +
+      `Formulaires ${c.formulaires} · Parcours ${c.parcours} · Écritures bloquées ${c.requetes_bloquees}`));
+    if (e.liens.parcours) {
+      const pp = await api(e.liens.parcours);
+      const liste = el('div', { class: 'grille' });
+      for (const p of (pp.parcours || []).slice(0, 12)) {
+        liste.append(el('div', { class: 'detail-echec' },
+          el('strong', {}, p.nom), '\n',
+          `${p.type} · criticité ${p.criticite} · confiance ${p.confiance} · ${p.oracle}`));
+      }
+      zone.append(el('h2', { style: 'margin-top:18px' }, `Parcours candidats (${(pp.parcours || []).length})`), liste);
+    }
+  }
   for (const d of e.details) zone.append(el('div', { class: 'detail-echec' }, el('strong', {}, d.test), '\n', d.message));
   if (e.liens.exploration) {
     const pages = await api(e.liens.exploration);

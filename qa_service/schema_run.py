@@ -24,6 +24,9 @@ _ARTEFACTS = {
     "exploration": "exploration.json",
     "forms": "formulaires.json",
     "screenshots": "captures",
+    "map": "carte.json",
+    "journeys": "parcours.json",
+    "discovery": "decouverte.json",
 }
 
 

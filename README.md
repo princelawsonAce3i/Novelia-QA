@@ -23,11 +23,44 @@ API :
 | GET / POST | `/api/profils` | lister / créer |
 | PUT / DELETE | `/api/profils/{id}` | modifier (mot de passe vide = inchangé) / supprimer |
 | POST | `/api/profils/{id}/lancer` | lancer les tests |
+| POST | `/api/profils/{id}/decouvrir` | découverte automatique (lecture seule) |
 | GET | `/api/executions`, `/api/executions/{id}` | historique, résultat |
 | GET | `/api/executions/{id}/flux` | journal en direct (SSE) |
 
 Tests : `tests/generique/` (toute application : verrou, connexion avec détection automatique du formulaire,
 exploration du menu, formulaires et recherches) et `tests/novelia/` (page de connexion et tableau de bord Novelia).
+
+## Découverte automatique
+
+Le bouton **🧭 Découvrir** explore l'application au lieu de rejouer des tests écrits d'avance.
+Il répond à la question « que sait-on faire sur cette application ? » avant « est-ce que ça marche ? ».
+
+- Se connecte avec le compte du profil (sélecteurs du profil, sinon détection du formulaire).
+- Décrit chaque écran : actions, formulaires et champs, tableaux, dialogues, titres.
+- **Clique** les actions sans risque (liens, onglets, boutons d'ouverture, étapes, recherche),
+  et **jamais** les envois, suppressions, paiements, déconnexions.
+- Rejoue le chemin d'actions de chaque écran : les panneaux et formulaires dépliés, qui n'ont pas d'URL propre, sont donc explorés.
+- Construit un graphe d'états et en extrait des **parcours candidats** (`consultation`, `formulaire`, `assistant`, `gestion`)
+  avec criticité, confiance, oracle et source.
+- Calcule un **score de complétude** : couverture des actions sûres (40 %), des formulaires (20 %),
+  stabilité (20 %), richesse des parcours (20 %).
+
+Aucune écriture n'atteint le serveur : le verrou réseau du moteur bloque `POST`, `PUT`, `PATCH`, `DELETE`,
+sauf la connexion et les POST de lecture déclarés dans le profil.
+
+Artefacts, dans le dossier de l'exécution : `carte.json` (graphe), `parcours.json`, `decouverte.json`,
+`verrou.json`, `captures/`.
+
+En ligne de commande :
+
+```powershell
+python -m qa_service.decouverte --url https://192.168.1.94 --login-url https://192.168.1.94/#/login `
+  --utilisateur ... --mot-de-passe ... --pages 20 --actions 8 --profondeur 2 --sortie rapports/decouverte
+```
+
+Budget de la découverte lancée depuis le service (variables d'environnement) :
+`QA_DECOUVERTE_PAGES` (défaut 20), `QA_DECOUVERTE_ACTIONS` (8), `QA_DECOUVERTE_PROFONDEUR` (2),
+`QA_DECOUVERTE_VISIBLE=1` pour voir Chrome (sinon sans fenêtre).
 
 ## Deux modes : règles, puis IA
 
@@ -120,12 +153,15 @@ Listées dans `ERREURS_CONNUES` (`conftest.py`) : rappelées en fin d'exécution
 
 ## Développer
 
-Tests de l'outil lui-même (sans navigateur, sans compte) :
+Tests de l'outil lui-même (sans compte réel ; la découverte est testée sur un site local) :
 
 ```powershell
 pytest -c tests_service/pytest.ini tests_service
 ```
 
+- `qa_service/decouverte/` : moteur de découverte (classification des actions, empreinte d'écran, graphe,
+  minage des parcours, score, verrou réseau).
+- `tests_service/fixtures/site/` : site de démonstration (liens, tableaux, formulaires dépliés) pour ces tests.
 - `schemas/run-v1.schema.json` : format versionné du résumé `run.json` écrit à la fin de chaque exécution.
 - `qa_service/coffre.py` : coffre de secrets (DPAPI par défaut ; `QA_SECRET_STORE` pour changer d'implémentation).
 - `qa_service/schema_run.py` : construction et validation du résumé d'exécution.

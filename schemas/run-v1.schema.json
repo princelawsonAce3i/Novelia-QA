@@ -22,7 +22,7 @@
   "properties": {
     "schema_version": { "const": "1.0" },
     "run_id": { "type": "integer", "minimum": 1 },
-    "type": { "enum": ["tests", "generation_ia", "essai"] },
+    "type": { "enum": ["tests", "generation_ia", "essai", "decouverte"] },
     "status": { "enum": ["en_attente", "en_cours", "termine", "erreur", "interrompu"] },
     "profile": {
       "type": "object",
@@ -58,7 +58,10 @@
         "read_only_lock": { "type": "string" },
         "exploration": { "type": "string" },
         "forms": { "type": "string" },
-        "screenshots": { "type": "string" }
+        "screenshots": { "type": "string" },
+        "map": { "type": "string" },
+        "journeys": { "type": "string" },
+        "discovery": { "type": "string" }
       }
     },
     "details": {

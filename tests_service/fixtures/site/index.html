@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>QA Auto — Tableau de bord</title></head>
+<body>
+  <header><h1>Tableau de bord</h1></header>
+  <nav>
+    <a href="factures.html">Factures</a>
+    <a href="clients.html">Clients</a>
+    <a href="logout.html">Déconnexion</a>
+  </nav>
+  <main>
+    <p>Bienvenue sur l'application de démonstration.</p>
+    <button id="notif" aria-expanded="false" onclick="
+      const p = document.getElementById('panneau');
+      const ouvert = p.style.display === 'block';
+      p.style.display = ouvert ? 'none' : 'block';
+      this.setAttribute('aria-expanded', String(!ouvert));">Afficher les notifications</button>
+    <div id="panneau" style="display:none">
+      <h2>Notifications</h2>
+      <p>Aucune alerte.</p>
+    </div>
+
+    <button onclick="supprimer()">Supprimer le brouillon</button>
+    <p id="retour"></p>
+  </main>
+  <script>
+    async function supprimer() {
+      const r = await fetch('/brouillons/1', { method: 'DELETE' });
+      document.getElementById('retour').textContent = 'réponse ' + r.status;
+    }
+  </script>
+</body>
+</html>

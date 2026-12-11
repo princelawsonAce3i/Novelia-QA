@@ -126,6 +126,8 @@ def _executer(execution_id: int):
     type_ = execution.get("type") or "tests"
     if type_ == "generation_ia":
         return _generer(execution, profil, lignes, dossier, masquer)
+    if type_ == "decouverte":
+        return _decouvrir(execution, profil, lignes, dossier, masquer)
 
     if type_ == "essai":
         from .ia.generation import dossier_proposition
@@ -184,6 +186,61 @@ def _escalader(profil, dossier, details, execution_id, lignes):
     profils.maj_execution(execution_id, recommandation=texte)
     if generer_maintenant:
         generer(profil["id"], texte.split(" → ")[0].removeprefix("IA recommandée : "))
+
+
+def _liste(texte: str) -> tuple[str, ...]:
+    return tuple(t.strip() for t in (texte or "").split(",") if t.strip())
+
+
+def _decouvrir(execution, profil, lignes, dossier, masquer):
+    """Découverte automatique : carte des écrans + parcours candidats + score."""
+    from .decouverte import moteur
+
+    profils.maj_execution(execution["id"], statut="en_cours", debut=maintenant())
+    lignes.append(f"Découverte : {profil['nom']} ({profil['url']})")
+    try:
+        profondeur = int(os.environ.get("QA_DECOUVERTE_PROFONDEUR", "2"))
+        pages = int(os.environ.get("QA_DECOUVERTE_PAGES", "20"))
+        actions_max = int(os.environ.get("QA_DECOUVERTE_ACTIONS", "8"))
+        lignes.append(f"Budget : profondeur {profondeur}, {pages} écrans, {actions_max} actions par écran")
+        options = moteur.Options(
+            url=profil["url"],
+            login_url=profil.get("login_url") or "",
+            utilisateur=profil.get("utilisateur") or "",
+            mot_de_passe=profils.mot_de_passe(profil["id"]),
+            sel_user=profil.get("sel_user") or "",
+            sel_pass=profil.get("sel_pass") or "",
+            sel_submit=profil.get("sel_submit") or "",
+            post_lecture=_liste(profil.get("post_lecture")),
+            ecritures_interdites=_liste(profil.get("ecritures_interdites")),
+            erreurs_connues=_liste(profil.get("erreurs_connues")),
+            texte_chargement=_liste(profil.get("texte_chargement")),
+            verrou=bool(profil.get("verrou", 1)),
+            lenteur=int(profil.get("lenteur") or 0),
+            profondeur_max=profondeur,
+            pages_max=pages,
+            actions_max=actions_max,
+            headless=os.environ.get("QA_DECOUVERTE_VISIBLE", "0") != "1",
+            captures=True,
+        )
+        resultat = moteur.Decouvreur(options, journal=lambda t: lignes.append(masquer(t))).executer(dossier)
+        compteurs = resultat["score"]["compteurs"]
+        profils.maj_execution(
+            execution["id"], statut="termine", fin=maintenant(),
+            reussis=int(compteurs.get("parcours", 0)),
+            echecs=int(compteurs.get("erreurs", 0)),
+            ignores=0,
+        )
+        lignes.append(
+            f"Score {resultat['score']['global']}/100 — {compteurs.get('noeuds', 0)} écran(s), "
+            f"{compteurs.get('parcours', 0)} parcours, {len(resultat['verrou']['bloquees'])} écriture(s) bloquée(s)"
+        )
+    except Exception as e:
+        lignes.append(f"Erreur de la découverte : {type(e).__name__}: {masquer(str(e))}")
+        profils.maj_execution(execution["id"], statut="erreur", fin=maintenant())
+    finally:
+        (dossier / "journal.txt").write_text("\n".join(lignes), encoding="utf-8")
+        _terminees.add(execution["id"])
 
 
 def _generer(execution, profil, lignes, dossier, masquer):

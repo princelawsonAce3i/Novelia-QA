@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>QA Auto — Factures</title></head>
+<body>
+  <header><h1>Factures</h1></header>
+  <nav><a href="index.html">Accueil</a></nav>
+  <main>
+    <table>
+      <thead><tr><th>Numéro</th><th>Montant</th><th>Statut</th></tr></thead>
+      <tbody>
+        <tr><td>F-001</td><td>1 200,00</td><td>Payée</td></tr>
+        <tr><td>F-002</td><td>840,00</td><td>En attente</td></tr>
+      </tbody>
+    </table>
+
+    <button id="ouvrir" onclick="document.getElementById('bloc').style.display='block'">Nouvelle facture</button>
+
+    <section id="bloc" style="display:none">
+      <h2>Nouvelle facture</h2>
+      <form method="post" action="/factures/creer">
+        <label for="numero">Numéro</label>
+        <input id="numero" name="numero" type="text" required>
+        <label for="montant">Montant</label>
+        <input id="montant" name="montant" type="number" required>
+        <label for="statut">Statut</label>
+        <select id="statut" name="statut"><option>Brouillon</option><option>Envoyée</option></select>
+        <button type="submit">Enregistrer</button>
+      </form>
+    </section>
+
+    <nav aria-label="pagination">
+      <a href="factures.html">1</a>
+      <a href="factures-page2.html">2</a>
+    </nav>
+  </main>
+</body>
+</html>
