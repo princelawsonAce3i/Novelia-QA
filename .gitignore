@@ -8,7 +8,7 @@
 venv/
 
 # Sorties et données d'exécution (jamais versionnées)
-rapports/
+automation/reports/
 qa-runs/
 *.db
 *.sqlite3
@@ -21,8 +21,12 @@ __pycache__/
 htmlcov/
 
 # Tests générés par l'IA et packs acceptés (reproductibles, pas du code source)
-tests/propositions/
-tests/packs/
+automation/tests/propositions/
+automation/tests/packs/
 
 # Divers
 node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo

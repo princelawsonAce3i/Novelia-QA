@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Plafonds</title><body><h1>Plafonds</h1>
+<div class="bloc"><h2>1. Plafonds</h2>
+<div><div><span>Montant max <b>*</b> :</span></div><div><input type="number" name="max" required></div></div>
+<div><div><span>Plafond journalier <b>*</b> :</span></div><div><input type="number" name="jour" required></div></div>
+<div><div><span>Arrêt :</span></div><div><input type="checkbox" id="stop" name="stop"><label for="stop">NORMAL</label></div></div>
+<div><div><p>Part fixe</p><input type="number" name="code"></div><div><p>Pourcentage</p><input type="number" name="code"></div></div></div>
+<button onclick="fetch('/api/plafonds',{method:'POST',body:'{}'}).catch(()=>{})">Valider</button></body></html>

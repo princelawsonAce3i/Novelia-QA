@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>Demo</title><body><nav><a href="/banques.html">Banques</a> <a href="/laxiste.html">Agences</a> <a href="/bloque.html">Caisses</a></nav><h1>Ajouter une banque</h1>
+<div><label for="code">Code * :</label><input id="code" name="code"></div>
+<div><label for="nom">Nom * :</label><input id="nom" name="nom"></div>
+<div><label for="ville">Ville</label><select id="ville" name="ville"><option value="">Choisir</option><option value="1">Lomé</option></select></div>
+<a class="btn" onclick="location.href='/banques.html'">Annuler</a> <a class="btn disabled" id="ok">Enregistrer</a>
+<script>
+const v=i=>document.getElementById(i).value, ok=document.getElementById('ok');
+const pret=()=>v('code')&&v('nom')&&v('ville');
+document.addEventListener('input',()=>ok.classList.toggle('disabled',!pret()));
+ok.onclick=()=>{ if(pret()) fetch('/api/banques',{method:'POST',body:'{}'}).catch(()=>{}); };
+</script></body></html>

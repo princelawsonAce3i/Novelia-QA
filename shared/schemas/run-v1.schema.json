@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ace3i.local/qa-auto/run-v1.schema.json",
+  "title": "QA Auto — resume d'execution",
+  "description": "Format unique et versionne du fichier run.json produit a la fin de chaque execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "type",
+    "status",
+    "profile",
+    "started_at",
+    "finished_at",
+    "counts",
+    "escalation",
+    "artifacts",
+    "details",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "run_id": { "type": "integer", "minimum": 1 },
+    "type": { "enum": ["tests", "generation_ia", "essai", "decouverte", "enregistrement"] },
+    "status": { "enum": ["en_attente", "en_cours", "termine", "erreur", "interrompu"] },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "url", "pack", "mode"],
+      "properties": {
+        "id": { "type": ["integer", "null"] },
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "pack": { "type": "string" },
+        "mode": { "type": "string" }
+      }
+    },
+    "started_at": { "type": ["string", "null"] },
+    "finished_at": { "type": ["string", "null"] },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "failed", "skipped"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "escalation": { "type": ["string", "null"] },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "report": { "type": "string" },
+        "journal": { "type": "string" },
+        "read_only_lock": { "type": "string" },
+        "exploration": { "type": "string" },
+        "forms": { "type": "string" },
+        "screenshots": { "type": "string" },
+        "map": { "type": "string" },
+        "journeys": { "type": "string" },
+        "discovery": { "type": "string" }
+      }
+    },
+    "details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["test", "message"],
+        "properties": {
+          "test": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
