@@ -91,7 +91,7 @@ export function FormulaireProfil({ profil, fermer, enregistre }: {
                   <option value="opencode">OpenCode</option>
                   <option value="claude">API Claude</option>
                 </select></label>
-              <label>Modèle IA<input name="modele_ia" defaultValue={v('modele_ia')} placeholder="anthropic/claude-sonnet-5-5" />
+              <label>Modèle IA<input name="modele_ia" defaultValue={v('modele_ia')} placeholder="opencode-go/glm-5.4" />
                 <small>Vide : modèle par défaut de l&apos;agent.</small></label>
               <label>Lenteur des actions (ms)
                 <input name="lenteur" type="number" min={0} max={5000} defaultValue={profil?.lenteur ?? 300} /></label>

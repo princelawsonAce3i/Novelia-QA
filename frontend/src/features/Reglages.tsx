@@ -5,7 +5,7 @@ import { Alerte, Chargement, Entete, Etiquette } from '@/components/ui';
 import { useDonnees } from '@/hooks/useDonnees';
 import { api } from '@/services/api';
 
-const NOMS: Record<string, string> = { ANTHROPIC_API_KEY: 'Anthropic', OPENAI_API_KEY: 'OpenAI', OPENROUTER_API_KEY: 'OpenRouter' };
+const NOMS: Record<string, string> = { OPENCODE_API_KEY: 'OpenCode (Zen / Go)', ANTHROPIC_API_KEY: 'Anthropic', OPENAI_API_KEY: 'OpenAI', OPENROUTER_API_KEY: 'OpenRouter' };
 
 export function Reglages() {
   const { donnees, erreur, relire } = useDonnees(api.secrets);

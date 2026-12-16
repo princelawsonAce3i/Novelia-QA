@@ -210,7 +210,12 @@ def lister_executions(limite: int = 50) -> list[dict]:
 # ---------------------------------------------------------------------------
 # Secrets (clés d'API) chiffrés DPAPI, jamais renvoyés par l'API
 # ---------------------------------------------------------------------------
-SECRETS_CONNUS = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]
+SECRETS_CONNUS = ["OPENCODE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]
+
+
+def case_du_secret(cle: str, valeur: str) -> str:
+    """Une clé OpenCode (oc_…) collée dans une autre case va quand même à OpenCode."""
+    return "OPENCODE_API_KEY" if valeur.strip().startswith("oc_") else cle
 
 
 def definir_secret(cle: str, valeur: str):

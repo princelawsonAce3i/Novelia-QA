@@ -16,5 +16,8 @@ def api_parametres():
 def api_definir_parametre(entree: SecretEntree):
     if entree.cle not in profils.SECRETS_CONNUS:
         raise HTTPException(400, "Clé inconnue")
-    profils.definir_secret(entree.cle, entree.valeur)
+    cle = profils.case_du_secret(entree.cle, entree.valeur)
+    if cle != entree.cle:
+        profils.definir_secret(entree.cle, "")  # pas de clé OpenCode dans une autre case
+    profils.definir_secret(cle, entree.valeur.strip())
     return {"secrets": profils.etat_secrets()}

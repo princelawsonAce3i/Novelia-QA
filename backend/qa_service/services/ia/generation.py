@@ -101,6 +101,18 @@ def _ecrire_cas(cas: list[dict], donnees: str, dossier: pathlib.Path, journal, l
     return code
 
 
+# Modèle par défaut avec une clé OpenCode (abonnement Go) ; le profil peut en choisir un autre
+MODELE_OPENCODE = "opencode-go/glm-5.4"
+
+
+def modele_ia(profil: dict) -> str | None:
+    if profil.get("modele_ia"):
+        return profil["modele_ia"]
+    if (profil.get("agent_ia") or "opencode") == "opencode" and profils.lire_secret("OPENCODE_API_KEY"):
+        return MODELE_OPENCODE
+    return None
+
+
 def executer(execution: dict, profil: dict, journal, dossier_run: pathlib.Path) -> int:
     from . import agent_claude, agent_opencode, mission
     from .session import ProxyVerrou, enregistrer_session, supprimer_session
@@ -110,7 +122,7 @@ def executer(execution: dict, profil: dict, journal, dossier_run: pathlib.Path) 
     dossier.mkdir(parents=True, exist_ok=True)
     mdp = profils.mot_de_passe(profil["id"])
     agent = profil.get("agent_ia") or "opencode"
-    journal(f"Génération IA (proposition #{prop_id}) avec {agent} — verrou "
+    journal(f"Génération IA (proposition #{prop_id}) avec {agent} ({modele_ia(profil) or 'modèle par défaut'}) — verrou "
             f"{'actif' if verrou_actif(profil) else 'levé (environnement de test)'}")
 
     session = None
@@ -123,7 +135,7 @@ def executer(execution: dict, profil: dict, journal, dossier_run: pathlib.Path) 
 
             def lancer_agent(cas=None, donnees="") -> int:
                 consigne = mission.construire(profil, dernier_run_regles(profil["id"]), verrou_actif(profil), cas, donnees)
-                return module.lancer(consigne, profil.get("modele_ia") or None, session, proxy.url,
+                return module.lancer(consigne, modele_ia(profil), session, proxy.url,
                                      dossier, journal, _env_agent())
 
             cas = cahier.lire_json(dossier)

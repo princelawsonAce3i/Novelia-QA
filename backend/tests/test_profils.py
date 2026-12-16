@@ -51,3 +51,8 @@ def test_tenant_par_defaut(profil):
 def test_les_regles_metier_sont_conservees(profil):
     assert profils.modifier(profil, {**_donnees("Profil"), "regles_metier": "Total = somme"}, None)
     assert profils.lire(profil)["regles_metier"] == "Total = somme"
+
+
+def test_cle_opencode_va_dans_sa_case():
+    assert profils.case_du_secret("OPENAI_API_KEY", " oc_sk_abc ") == "OPENCODE_API_KEY"
+    assert profils.case_du_secret("OPENAI_API_KEY", "sk-abc") == "OPENAI_API_KEY"
