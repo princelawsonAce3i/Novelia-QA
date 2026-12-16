@@ -27,6 +27,7 @@ export function Navigation() {
           </Link>
         ))}
       </nav>
+      <p className="pied-menu">ACE3I Africa<br /><span>Tests automatiques des applications</span></p>
     </aside>
   );
 }

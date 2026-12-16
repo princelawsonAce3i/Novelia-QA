@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { Chiffres, Repartition } from '@/components/Compteur';
 import { Alerte, BoutonsRapport, Chargement, Entete, Etiquette, Vide } from '@/components/ui';
 import { useDonnees } from '@/hooks/useDonnees';
 import { useJournal } from '@/hooks/useJournal';
 import { api } from '@/services/api';
-import type { PageExploree } from '@/types';
+import type { Execution, PageExploree } from '@/types';
 import { bilan, dateHeure, duree, estActive, TYPES } from '@/utils/format';
 
 const RESULTATS = { ok: ['Conforme', 'ok'], ko: ['Non conforme', 'ko'], nv: ['Non vérifié', 'alerte'] } as const;
@@ -42,6 +43,9 @@ function Detail({ id }: { id: number }) {
         <strong>{texte}</strong>
         <p>{active ? "Chrome s'ouvre sur ce PC pendant le test. Tu peux suivre l'avancement ci-dessous." : e.verdict?.texte || e.recommandation}</p>
       </section>
+
+      {active && <div className="progression" aria-hidden><span /></div>}
+      {!active && <Resultats e={e} />}
 
       {active && <Journal lignes={lignes} suivre />}
 
@@ -97,6 +101,23 @@ function Detail({ id }: { id: number }) {
         </details>
       )}
     </>
+  );
+}
+
+function Resultats({ e }: { e: Execution }) {
+  const cas = e.cahier ?? [];
+  const parts = cas.length
+    ? [{ valeur: cas.filter((c) => c.etat === 'ok').length, texte: 'conformes', ton: 'vert' },
+      { valeur: cas.filter((c) => c.etat === 'ko').length, texte: 'non conformes', ton: 'rouge' },
+      { valeur: cas.filter((c) => c.etat === 'nv').length, texte: 'non vérifiés', ton: 'orange' }]
+    : [{ valeur: e.reussis, texte: 'réussis', ton: 'vert' }, { valeur: e.echecs, texte: 'en échec', ton: 'rouge' },
+      { valeur: e.ignores, texte: 'ignorés', ton: 'orange' }];
+  if (e.type === 'generation_ia' || !parts.some((p) => p.valeur)) return null;
+  return (
+    <section className="bloc">
+      <Chiffres tuiles={parts.map((p) => ({ ...p, texte: `${cas.length ? 'cas ' : 'contrôles '}${p.texte}` }))} />
+      <Repartition parts={parts} />
+    </section>
   );
 }
 

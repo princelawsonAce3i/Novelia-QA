@@ -31,7 +31,7 @@ svg.lucide { width: 17px; height: 17px; flex: none; }
 .evitement:focus { left: 8px; top: 8px; }
 
 /* Menu */
-.navigation { background: var(--marine); color: #fff; padding: 22px 14px; position: sticky; top: 0; height: 100vh; }
+.navigation { display: flex; flex-direction: column; background: linear-gradient(175deg, #23446e 0%, var(--marine) 55%, #172d4b 100%); color: #fff; padding: 22px 14px; position: sticky; top: 0; height: 100vh; }
 .marque { display: flex; align-items: center; gap: 12px; padding: 0 6px 26px; color: #fff; text-decoration: none; font-size: 20px; font-weight: 700; white-space: nowrap; }
 .logo { background: #fff; border-radius: var(--rayon); padding: 5px; display: grid; }
 .logo img { object-fit: contain; }
@@ -42,8 +42,9 @@ svg.lucide { width: 17px; height: 17px; flex: none; }
 .navigation :focus-visible { outline-color: #fff; }
 
 /* Contenu */
-main { padding: 34px clamp(18px, 4vw, 48px) 64px; max-width: 1240px; width: 100%; display: grid; gap: 22px; align-content: start; }
-main > * { min-width: 0; }
+main { padding: 34px clamp(18px, 4vw, 48px) 64px; max-width: 1240px; width: 100%; }
+.page { display: grid; gap: 22px; align-content: start; }
+.page > * { min-width: 0; }
 .entete { display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: end; }
 .entete p { color: var(--gris); margin-top: 4px; font-size: 16px; }
 .retour { display: inline-flex; gap: 6px; align-items: center; justify-self: start; }
@@ -170,3 +171,63 @@ details summary { cursor: pointer; color: var(--bleu); font-weight: 600; }
   .navigation nav a { white-space: nowrap; padding: 8px 11px; }
   .grille-form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Tableau de bord ---------- */
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 14px; }
+@media (min-width: 1000px) { .chiffres:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); } }
+.tuile { position: relative; overflow: hidden; display: grid; gap: 2px; padding: 18px 20px 16px; background: #fff; border: 1px solid var(--trait);
+  border-radius: var(--rayon); animation: monter .5s cubic-bezier(.2, .7, .2, 1) both; }
+.tuile::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--c); }
+.tuile strong { font-size: 36px; line-height: 1.1; color: var(--c); font-variant-numeric: tabular-nums; }
+.tuile span { font-weight: 600; }
+.tuile.bleu { --c: #2f6299; } .tuile.marine { --c: var(--marine); } .tuile.vert { --c: var(--vert); }
+.tuile.orange { --c: var(--orange); } .tuile.rouge { --c: var(--rouge); }
+.cahier-resume { display: flex; gap: 8px; align-items: center; color: var(--gris); }
+.repartition { display: flex; gap: 3px; height: 12px; border-radius: 6px; overflow: hidden; background: var(--trait); }
+.repartition span { transform-origin: left; animation: remplir .9s .2s cubic-bezier(.2, .7, .2, 1) both; }
+.repartition .vert { background: #4b8a25; } .repartition .rouge { background: var(--rouge); } .repartition .orange { background: #d9822b; }
+.pied-menu { margin-top: auto; padding: 16px 8px 4px; border-top: 1px solid rgb(255 255 255 / .12); color: #fff; font-weight: 700; font-size: 14px; }
+.pied-menu span { color: #a9bbd1; font-weight: 400; font-size: 13px; }
+
+/* ---------- Animations ---------- */
+@keyframes monter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes remplir { from { transform: scaleX(0); } }
+@keyframes pulsation { 50% { opacity: .35; } }
+@keyframes defiler { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes ouvrir { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@keyframes fondu { from { opacity: 0; } }
+
+.page > * { animation: monter .45s cubic-bezier(.2, .7, .2, 1) both; }
+.page > :nth-child(2) { animation-delay: 50ms; } .page > :nth-child(3) { animation-delay: 100ms; }
+.page > :nth-child(4) { animation-delay: 150ms; } .page > :nth-child(n+5) { animation-delay: 200ms; }
+.applications > li { animation: monter .5s cubic-bezier(.2, .7, .2, 1) both; }
+.applications > li:nth-child(2) { animation-delay: 90ms; } .applications > li:nth-child(n+3) { animation-delay: 180ms; }
+
+.carte, .tuile, .pages a { transition: box-shadow .2s, transform .2s, border-color .2s; }
+.applications .carte:hover, .tuile:hover, .pages a:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgb(31 58 95 / .1); }
+.bouton, .icone { transition: background-color .15s, border-color .15s, color .15s, transform .1s, box-shadow .15s; }
+.bouton:active:not(:disabled), .icone:active { transform: scale(.97); }
+.bouton.principal { box-shadow: 0 2px 6px rgb(47 98 153 / .25); }
+.bouton.principal:hover { box-shadow: 0 6px 16px rgb(31 58 95 / .28); }
+.navigation nav a { transition: background-color .2s, color .2s, padding-left .2s; }
+.navigation nav a:hover:not([aria-current]) { padding-left: 16px; }
+.logo { transition: transform .3s; } .marque:hover .logo { transform: rotate(-4deg) scale(1.05); }
+
+/* En cours : point qui pulse et barre qui défile */
+.etiquette.info::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulsation 1.2s ease-in-out infinite; }
+.progression { height: 6px; border-radius: 3px; overflow: hidden; background: var(--bleu-clair); }
+.progression span { display: block; width: 40%; height: 100%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--bleu), transparent); animation: defiler 1.4s ease-in-out infinite; }
+.bilan { animation: monter .45s cubic-bezier(.2, .7, .2, 1) both; border-left: 5px solid currentColor; }
+.bilan.ok { color: var(--vert); } .bilan.ko { color: var(--rouge); } .bilan.alerte { color: var(--orange); } .bilan.info { color: var(--bleu); }
+.bilan p, .bilan a { color: var(--encre); } .bilan a { color: var(--bleu); }
+
+dialog[open] { animation: ouvrir .22s cubic-bezier(.2, .7, .2, 1); }
+dialog[open]::backdrop { animation: fondu .22s ease-out; }
+tbody tr { transition: background-color .15s; }
+.succes, p.alerte { animation: monter .3s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .applications .carte:hover, .tuile:hover, .pages a:hover { transform: none; }
+}
+@media (max-width: 800px) { .pied-menu { display: none; } .navigation { display: block; } }

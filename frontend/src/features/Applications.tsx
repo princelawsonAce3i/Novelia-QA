@@ -4,11 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ClipboardList, Compass, Lock, LockOpen, Pencil, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Chiffres } from '@/components/Compteur';
 import { Alerte, BoutonsRapport, Chargement, Confirmation, Entete, Etiquette, Vide } from '@/components/ui';
 import { FormulaireProfil } from '@/features/FormulaireProfil';
 import { useDonnees } from '@/hooks/useDonnees';
 import { api } from '@/services/api';
-import type { Execution, Profil } from '@/types';
+import type { CasDeTest, Execution, Profil } from '@/types';
 import { bilan, dateHeure, estActive, TYPES } from '@/utils/format';
 
 type Ouverte = { vue: 'formulaire' | 'supprimer' | 'generer'; profil: Profil | null } | null;
@@ -16,7 +17,11 @@ type Ouverte = { vue: 'formulaire' | 'supprimer' | 'generer'; profil: Profil | n
 export function Applications() {
   const router = useRouter();
   const { donnees, erreur, relire } = useDonnees(
-    async () => ({ profils: await api.profils(), executions: await api.executions() }), 5000);
+    async () => {
+      const profils = await api.profils();
+      const cahiers = await Promise.all(profils.map((p) => api.cahier(p.id).catch(() => ({ donnees: '', cas: [] }))));
+      return { profils, executions: await api.executions(), cahiers: Object.fromEntries(profils.map((p, i) => [p.id, cahiers[i].cas])) };
+    }, 5000);
   const [ouverte, setOuverte] = useState<Ouverte>(null);
   const [echec, setEchec] = useState('');
   const [occupe, setOccupe] = useState(false);
@@ -46,6 +51,7 @@ export function Applications() {
       </Entete>
       <Alerte>{echec || erreur}</Alerte>
       {!donnees && !erreur && <Chargement />}
+      {!!donnees?.profils.length && <Tableau donnees={donnees} />}
       {donnees?.profils.length === 0 && (
         <Vide titre="Aucune application">
           <p>Ajoute la première avec son adresse et un compte de test.</p>
@@ -70,6 +76,12 @@ export function Applications() {
               </div>
             </div>
             <DernierResultat execution={donnees.executions.find((e) => e.profil_id === p.id)} />
+            {!!donnees.cahiers[p.id]?.length && (
+              <p className="cahier-resume">
+                <ClipboardList aria-hidden /> {donnees.cahiers[p.id].length} cas au cahier de test,{' '}
+                {donnees.cahiers[p.id].filter((c) => c.en_place).length} déjà automatisé(s)
+              </p>
+            )}
             <div className="actions">
               <button type="button" className="bouton principal" disabled={occupe}
                 onClick={() => agir(async () => (await api.lancer(p.id)).id)}><Play aria-hidden /> Lancer le test</button>
@@ -102,6 +114,20 @@ export function Applications() {
           </>} />
       )}
     </>
+  );
+}
+
+function Tableau({ donnees }: { donnees: { profils: Profil[]; executions: Execution[]; cahiers: Record<number, CasDeTest[]> } }) {
+  const cas = Object.values(donnees.cahiers).flat();
+  const termines = donnees.executions.filter((e) => !estActive(e) && e.type !== 'generation_ia');
+  const conformes = termines.filter((e) => e.verdict?.couleur === 'vert').length;
+  return (
+    <Chiffres tuiles={[
+      { valeur: donnees.profils.length, texte: donnees.profils.length > 1 ? 'applications suivies' : 'application suivie', ton: 'bleu' },
+      { valeur: cas.length, texte: 'cas au cahier de test', ton: 'marine' },
+      { valeur: cas.filter((c) => c.en_place).length, texte: 'cas automatisés', ton: 'vert', detail: 'rejoués à chaque test' },
+      { valeur: termines.length, texte: 'tests réalisés', ton: 'orange', detail: termines.length ? `${conformes} sans problème` : 'aucun pour l’instant' },
+    ]} />
   );
 }
 

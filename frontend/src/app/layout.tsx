@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { Apparition } from '@/components/Apparition';
 import { Navigation } from '@/components/Navigation';
 import '@/styles/novelia.css';
 
@@ -14,7 +15,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body>
         <a className="evitement" href="#contenu">Aller au contenu</a>
         <Navigation />
-        <main id="contenu">{children}</main>
+        <main id="contenu"><Apparition>{children}</Apparition></main>
       </body>
     </html>
   );
