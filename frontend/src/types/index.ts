@@ -50,6 +50,7 @@ export type Execution = {
   verdict: { couleur: Couleur; titre: string; texte: string } | null;
   liens: Record<string, string>;
   cahier?: ResultatCas[]; // seulement dans le détail d'une exécution
+  chiffres?: { valeur: number; texte: string; ton: string }[]; // idem
 };
 
 export type PageExploree = {

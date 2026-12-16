@@ -327,7 +327,24 @@ def analyser(execution: dict, profil: dict | None, dossier: pathlib.Path) -> dic
 
     a["problemes"].sort(key=lambda p: ORDRE[p["gravite"]])
     a["verdict"] = _verdict(a, execution)
+    perimetre = _perimetre(a)
+    if perimetre and a["verdict"]["couleur"] != "gris":
+        a["verdict"]["texte"] = perimetre + " " + a["verdict"]["texte"]
     return a
+
+
+def _perimetre(a: dict) -> str:
+    """Ce que le test a fait, en une phrase : contrôles automatiques et cas du cahier."""
+    if a["type"] == "decouverte" or not (a["controles"] or a["cahier"]):
+        return ""
+    parts = []
+    if a["controles"]:
+        parts.append(f"{_pluriel(len(a['controles']), 'contrôle automatique', 'contrôles automatiques')} "
+                     "(connexion, pages, formulaires)")
+    if a["cahier"]:
+        parts.append(f"{_pluriel(len(a['cahier']), 'cas spécifique', 'cas spécifiques')} du cahier de test "
+                     f"({', '.join(c['numero'] for c in a['cahier'][:5])}{', …' if len(a['cahier']) > 5 else ''})")
+    return "Ce test a joué " + " et ".join(parts) + "."
 
 
 def resultats_cahier(dossier: pathlib.Path) -> list[dict]:
@@ -487,9 +504,11 @@ def _analyser_tests(a: dict, dossier: pathlib.Path, journal: str):
                 technique=[_premiere_ligne(t["message"])]))
 
     if a["cahier"]:
-        compte = {e: sum(c["etat"] == e for c in a["cahier"]) for e in ("ok", "ko", "nv")}
-        a["chiffres"] = [(len(a["cahier"]), "cas du cahier", "bleu"), (compte["ok"], "conformes", "vert"),
-                         (compte["ko"], "non conformes", "rouge"), (compte["nv"], "non vérifiés", "orange")]
+        # Les deux parties du test : contrôles automatiques + cas demandés dans le cahier
+        etats = [c[1] for c in a["controles"]] + [c["etat"] for c in a["cahier"]]
+        a["chiffres"] = ([(len(a["controles"]), "contrôles automatiques", "bleu")] if a["controles"] else []) + [
+            (len(a["cahier"]), "cas du cahier de test", "bleu"), (etats.count("ok"), "conformes", "vert"),
+            (etats.count("ko"), "non conformes", "rouge"), (etats.count("nv"), "non vérifiés", "orange")]
     elif pages:
         sains = sum(p["etat"] == "OK" for p in pages)
         a["chiffres"] = [(len(pages), "pages visitées", "bleu"), (sains, "pages sans problème", "vert"),
@@ -585,8 +604,10 @@ def _verdict(a: dict, execution: dict) -> dict:
         return {"couleur": "orange", "titre": f"{_pluriel(n, 'point')} à examiner, aucun problème important",
                 "texte": "Les contrôles effectués n'ont montré aucun blocage."}
     if a["cahier"] and all(c["etat"] == "ok" for c in a["cahier"]) and all(c[1] == "ok" for c in a["controles"]):
-        return {"couleur": "vert", "titre": f"Les {len(a['cahier'])} cas du cahier sont conformes" if len(a["cahier"]) > 1
-                else "Le cas du cahier est conforme", "texte": "Aucun problème relevé pendant ce test."}
+        quoi = f"les {len(a['cahier'])} cas du cahier" if len(a["cahier"]) > 1 else "le cas du cahier"
+        return {"couleur": "vert", "titre": f"Tout est conforme : contrôles automatiques et {quoi}" if a["controles"]
+                else quoi[0].upper() + quoi[1:] + (" sont conformes" if len(a["cahier"]) > 1 else " est conforme"),
+                "texte": "Aucun problème relevé pendant ce test."}
     if a["type"] == "essai" or any(c[1] != "ok" for c in a["controles"]) or any(c["etat"] != "ok" for c in a["cahier"]):
         return {"couleur": "orange", "titre": "Aucun problème prouvé, mais des contrôles à revoir",
                 "texte": "Certains contrôles n'ont pas abouti. Ils sont listés plus bas."}
@@ -660,7 +681,7 @@ def en_html(a: dict) -> str:
             f'<div class="{c}"><b>{n}</b>{e(t)}</div>' for n, t, c in chiffres) + "</div>")
 
     if a["cahier"]:
-        h.append('<h2>Cahier de test</h2><table class="cahier"><thead><tr><th>N°</th><th>Scénario</th><th>Résultat attendu</th>'
+        h.append('<h2>Cas spécifiques demandés (cahier de test)</h2><table class="cahier"><thead><tr><th>N°</th><th>Scénario</th><th>Résultat attendu</th>'
                  "<th>Résultat</th></tr></thead><tbody>")
         noms = {"ok": "✓ Conforme", "ko": "✗ Non conforme", "nv": "! Non vérifié"}
         h += [f'<tr><td class="etat">{e(c["numero"])}</td><td>{e(c["scenario"])}</td><td>{e(c["attendu"])}</td>'
@@ -683,7 +704,7 @@ def en_html(a: dict) -> str:
             h.append("</article>")
 
     if a["controles"]:
-        h.append("<h2>Contrôles effectués</h2><table><thead><tr><th>Contrôle</th><th>Résultat</th><th>Détail</th></tr></thead><tbody>")
+        h.append("<h2>Contrôles automatiques</h2><table><thead><tr><th>Contrôle</th><th>Résultat</th><th>Détail</th></tr></thead><tbody>")
         h += [f'<tr><td>{e(n)}</td><td class="etat e-{s}">{_ETATS[s]}</td><td>{e(d)}</td></tr>' for n, s, d in a["controles"]]
         h.append("</tbody></table>")
 
@@ -777,8 +798,17 @@ def verdict(execution: dict) -> dict | None:
         return None
     cle = (str(profils.DOSSIER_RUNS), execution["id"], execution["debut"], execution["statut"])
     if cle not in _verdicts:
-        _verdicts[cle] = analyser(execution, None, profils.DOSSIER_RUNS / str(execution["id"]))["verdict"]
-    return _verdicts[cle]
+        a = analyser(execution, None, profils.DOSSIER_RUNS / str(execution["id"]))
+        _verdicts[cle] = {"verdict": a["verdict"],
+                          "chiffres": [{"valeur": n, "texte": texte, "ton": ton} for n, texte, ton in a["chiffres"]]}
+    return _verdicts[cle]["verdict"]
+
+
+def chiffres(execution: dict) -> list[dict]:
+    """Chiffres clés du rapport (pour la page de détail)."""
+    if verdict(execution) is None:
+        return []
+    return _verdicts[(str(profils.DOSSIER_RUNS), execution["id"], execution["debut"], execution["statut"])]["chiffres"]
 
 
 def produire(execution_id: int, pdf: bool = True, forcer: bool = False) -> pathlib.Path | None:

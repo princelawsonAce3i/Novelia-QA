@@ -64,6 +64,7 @@ def api_lire_execution(execution_id: int):
         raise HTTPException(404, "Exécution introuvable")
     e = avec_liens(e)
     e["cahier"] = rapport_direction.resultats_cahier(executions.dossier_execution(execution_id)) if e["rapport"] else []
+    e["chiffres"] = rapport_direction.chiffres(e)
     return e
 
 

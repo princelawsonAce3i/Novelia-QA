@@ -113,10 +113,14 @@ function Resultats({ e }: { e: Execution }) {
     : [{ valeur: e.reussis, texte: 'réussis', ton: 'vert' }, { valeur: e.echecs, texte: 'en échec', ton: 'rouge' },
       { valeur: e.ignores, texte: 'ignorés', ton: 'orange' }];
   if (e.type === 'generation_ia' || !parts.some((p) => p.valeur)) return null;
+  // Chiffres du rapport : contrôles automatiques et cas du cahier, sans les zéros
+  const tuiles = e.chiffres?.length
+    ? e.chiffres.filter((c, i) => i < 2 || c.valeur)
+    : parts.map((p) => ({ ...p, texte: `contrôles ${p.texte}` }));
   return (
     <section className="bloc">
-      <Chiffres tuiles={parts.map((p) => ({ ...p, texte: `${cas.length ? 'cas ' : 'contrôles '}${p.texte}` }))} />
-      <Repartition parts={parts} />
+      <Chiffres tuiles={tuiles} />
+      <Repartition parts={e.chiffres?.length ? e.chiffres.filter((c) => ['vert', 'rouge', 'orange'].includes(c.ton)) : parts} />
     </section>
   );
 }
