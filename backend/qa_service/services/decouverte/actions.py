@@ -26,6 +26,8 @@ MOTIF_SOUMETTRE = re.compile(
     r"créer|creer|ajouter|deposer|déposer)\b",
     re.I,
 )
+# Bouton hors formulaire qui envoie quand même des données
+MOTIF_VALIDATION = re.compile(r"\b(enregistrer|sauvegarder|save|submit|envoyer|valider|confirmer)\b", re.I)
 MOTIF_OUVRIR = re.compile(r"^\s*(\+\s*)?(nouveau|nouvelle|ajouter|créer|creer|add|new|ouvrir)\b", re.I)
 MOTIF_ETAPE = re.compile(r"\b(suivant|continuer|next|étape|etape|step)\b", re.I)
 MOTIF_RECHERCHE = re.compile(r"\b(rechercher|recherche|search|filtrer|filter)\b", re.I)
@@ -67,6 +69,8 @@ def classifier(action: dict) -> tuple[str, bool, str]:
         return "pagination", True, "changement de page"
     if kind == "lien":
         return "navigation", True, "lien interne"
+    if MOTIF_VALIDATION.search(texte):
+        return "soumission", False, "validation ou envoi"
     if dans_formulaire:
         return "soumission", False, "action dans un formulaire"
     return "bouton", True, "bouton sans risque identifié"
@@ -82,6 +86,22 @@ def est_interne(href: str, origine: str) -> bool:
     if bas.startswith(("mailto:", "tel:", "javascript:")):
         return False
     return href.startswith(origine + "/") or href.rstrip("/") == origine.rstrip("/")
+
+
+URL_EXCLUE = re.compile(r"login|logout|d[eé]connexion|sign-?out|password-reset|mot-de-passe|delete|supprimer|remove", re.I)
+FICHIER = re.compile(r"\.(pdf|xlsx?|csv|docx?|zip|png|jpe?g|xml|txt)$", re.I)
+VERBE_ACTION = re.compile(r"\b(supprimer|delete|remove|effacer|d[eé]sactiver|archiver|rejeter|refuser|payer|rembourser|"
+                          r"r[eé]initialiser|vider|purger|valider|confirmer)\b", re.I)
+
+
+def adresse_ouvrable(href: str, texte: str, origine: str) -> bool:
+    """Vrai si l'adresse peut être ouverte : page interne, ni déconnexion, ni action, ni fichier."""
+    if not est_interne(href, origine) or URL_EXCLUE.search(href) or MOTIF_EXCLU.search(texte or ""):
+        return False
+    if FICHIER.search(href.split("?")[0]):
+        return False
+    # « #/… » ne fait que changer d'écran dans le navigateur ; un lien classique peut agir sur le serveur
+    return "#/" in href or not VERBE_ACTION.search(texte or "")
 
 
 def texte_normalise(texte: str) -> str:

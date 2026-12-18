@@ -15,6 +15,8 @@ import dataclasses
 import datetime
 import json
 import pathlib
+import re
+import time
 from collections import deque
 from urllib.parse import urlsplit
 
@@ -68,6 +70,7 @@ class Options:
     profondeur_max: int = 3
     pages_max: int = 30
     actions_max: int = 12
+    minutes_max: float = 10
     lenteur: int = 0
     headless: bool = True
     navigateur: str = "chrome"
@@ -93,6 +96,16 @@ class Decouvreur:
         parties = urlsplit(options.url)
         self._origine = f"{parties.scheme}://{parties.netloc}"
         self._url_racine = options.url
+        self._adresses: deque = deque()     # (adresse, libellé, écran source, profondeur) à ouvrir
+        self._vues: set[str] = set()
+        self._modeles: set[str] = set()     # adresses aux numéros masqués, pour les lignes de tableaux
+        self._non_ouvertes: list[str] = []
+        self._communes: set[tuple] = set()  # actions présentes dès l'accueil (menu) : essayées une seule fois
+        self._en_cours: set = set()         # requêtes pas encore terminées
+        self._ouvertes = self._menu_trouve = 0
+        self._limite = ""
+        self._rechargeable = True
+        self._fin = float("inf")
 
     # ------------------------------------------------------------------ API
     def executer(self, dossier: pathlib.Path) -> dict:
@@ -118,6 +131,11 @@ class Decouvreur:
             contexte.on("page", lambda nouvelle: self._ignorer_onglet(nouvelle, page))
             page.set_default_timeout(10000)
             page.on("response", self._sur_reponse)
+            page.on("request", lambda q: q.resource_type in ("xhr", "fetch", "document", "script") and self._en_cours.add(q))
+            page.on("requestfinished", lambda q: self._en_cours.discard(q))
+            page.on("requestfailed", lambda q: self._en_cours.discard(q))
+            self._verrou = verrou
+            self._fin = time.monotonic() + self.options.minutes_max * 60
 
             try:
                 self._ouvrir_session(page, verrou)
@@ -182,13 +200,13 @@ class Decouvreur:
         else:
             self._journal("Aucun identifiant fourni : exploration des pages publiques uniquement")
             page.goto(self.options.url, wait_until="domcontentloaded", timeout=30000)
-            capture.attendre_stable(page, 3000, list(self.options.texte_chargement))
+            self._attendre(page)
 
     def _connecter(self, page, verrou: VerrouDecouverte):
         url = self.options.login_url or self.options.url
         self._journal(f"Connexion sur {url}")
         page.goto(url, wait_until="domcontentloaded", timeout=30000)
-        capture.attendre_stable(page, 3000, list(self.options.texte_chargement))
+        self._attendre(page)
 
         mdp = (page.locator(self.options.sel_pass) if self.options.sel_pass
                else page.locator("input[type=password]").filter(visible=True)).first
@@ -219,52 +237,169 @@ class Decouvreur:
             )
         finally:
             verrou.connexion_en_cours = False
-        capture.attendre_stable(page, 4000, list(self.options.texte_chargement))
+        self._attendre(page)
         self._journal(f"Connecté : {page.url}")
 
     # -------------------------------------------------------------- exploration
     def _explorer(self, page, verrou: VerrouDecouverte, dossier: pathlib.Path):
-        graphe = Graphe()
-        racine, _ = graphe.obtenir_ou_ajouter(self._decrire(page), 0, [])
+        """1. Ouvre toutes les adresses connues (menus repliés compris). 2. Clique les boutons sans risque."""
+        graphe = self._graphe = Graphe()
+        self._dossier = dossier
+        description = self._decrire(page)
+        racine, _ = graphe.obtenir_ou_ajouter(description, 0, [])
         self._capturer(page, racine, dossier)
-        file = deque([(racine, 0)])
-        aretes_max = self.options.pages_max * max(1, self.options.actions_max)
+        self._communes = {(a["kind"], a["texte"]) for a in description.get("actions", [])}
+        self._noter_adresses(page, racine, 0, [])
+        self._menu_trouve = len(self._adresses)
+        self._journal(f"{self._menu_trouve} adresse(s) trouvée(s) dans les menus et la page d'accueil")
+        self._ouvrir_adresses(page)
 
-        while file and len(graphe) < self.options.pages_max and len(graphe.aretes) < aretes_max:
-            identifiant, profondeur = file.popleft()
-            noeud = graphe.noeuds[identifiant]
-            if not self._revenir(page, noeud):
-                self._journal(f"[{identifiant}] retour impossible, écran ignoré")
-                continue
-            self._journal(f"[{identifiant}] {noeud['titre']} — {len(noeud['actions'])} action(s)")
-
-            description = self._decrire(page)
-            for action in self._planifier(description, graphe, identifiant):
-                if len(graphe.aretes) >= aretes_max:
-                    break
-                if not self._cliquer(page, action):
-                    continue
-                nouvelle = self._decrire(page)
-                if self._ecran_vide(nouvelle):
-                    self._journal(f"  écran vide ignoré (via {action['texte'][:40] or action['kind']})")
-                    self._revenir(page, noeud)
-                    continue
-                etape = {"texte": action["texte"], "kind": action["kind"],
-                         "href": action.get("href", ""), "type": action["type"]}
-                cible, nouveau = graphe.obtenir_ou_ajouter(nouvelle, profondeur + 1,
-                                                           noeud["chemin"] + [etape])
-                graphe.ajouter_arete(identifiant, cible, action, list(self._requetes[-5:]))
-                if nouveau:
-                    self._capturer(page, cible, dossier)
-                    self._journal(f"  → {cible} {graphe.noeuds[cible]['titre']} "
-                                  f"(via {action['texte'][:40] or action['kind']})")
-                    if profondeur + 1 <= self.options.profondeur_max and len(graphe) < self.options.pages_max:
-                        file.append((cible, profondeur + 1))
-                self._revenir(page, noeud)
+        # Un écran découvert en route est ajouté à la fin : graphe.noeuds sert de file
+        traites: set[str] = set()
+        while len(graphe) < self.options.pages_max and not self._temps_ecoule():
+            identifiant = next((n for n in graphe.noeuds if n not in traites), None)
+            if identifiant is None:
+                break
+            traites.add(identifiant)
+            if graphe.noeuds[identifiant]["profondeur"] < self.options.profondeur_max:
+                self._essayer_boutons(page, identifiant)
+        if len(graphe) >= self.options.pages_max:
+            self._limite = f"nombre maximal d'écrans atteint ({self.options.pages_max})"
+        elif self._temps_ecoule():
+            self._limite = f"durée maximale atteinte ({self.options.minutes_max:g} min)"
+        if self._limite:
+            self._journal(f"Arrêt : {self._limite}")
 
         liste = minage.extraire(graphe)
         self._journal(f"Parcours candidats : {len(liste)}")
         return graphe, liste
+
+    # ------------------------------------------------- 1. adresses
+    def _noter_adresses(self, page, source: str, profondeur: int, chemin: list[dict]):
+        """Met en file les adresses encore inconnues de la page. Dans un tableau, une seule ligne par modèle."""
+        if profondeur >= self.options.profondeur_max:
+            return
+        for lien in capture.lire_liens(page):
+            href = lien["href"] if "#/" in lien["href"] else lien["href"].split("#")[0]
+            if not classif.adresse_ouvrable(href, lien["texte"], self._origine):
+                continue
+            url = empreinte.normaliser_url(href)
+            modele = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27}|\d+", "#", url)
+            if url in self._vues or (lien["tableau"] and modele in self._modeles):
+                continue
+            self._vues.add(url)
+            self._modeles.add(modele)
+            self._adresses.append((href, lien["texte"], source, profondeur + 1))
+
+    def _ouvrir_adresses(self, page):
+        while self._adresses:
+            if len(self._graphe) >= self.options.pages_max or self._temps_ecoule():
+                return
+            href, texte, source, profondeur = self._adresses.popleft()
+            self._requetes.clear()
+            action = {"texte": texte, "kind": "lien", "type": "navigation", "href": href}
+            try:
+                page.goto(href, wait_until="domcontentloaded", timeout=20000)
+                self._attendre(page)
+                if self._session_perdue(page):
+                    self._journal(f"  session perdue sur {href}, reconnexion")
+                    self._connecter(page, self._verrou)
+                    page.goto(href, wait_until="domcontentloaded", timeout=20000)
+                    self._attendre(page)
+                    if self._session_perdue(page):
+                        self._non_ouvertes.append(href)
+                        self._journal(f"  accès refusé : {href}")
+                        self._connecter(page, self._verrou)
+                        continue
+                description = self._decrire(page)
+                if self._ecran_vide(description):
+                    self._journal(f"  écran vide ignoré ({texte or href})")
+                    self._non_ouvertes.append(href)
+                    continue
+            except Exception as e:
+                self._journal(f"  page non ouverte ({texte or href}) : {type(e).__name__}")
+                self._non_ouvertes.append(href)
+                continue
+            self._ouvertes += 1
+            self._ajouter(page, description, source, profondeur, [{**action}], action)
+
+    def _ajouter(self, page, description: dict, source: str, profondeur: int, chemin: list[dict], action: dict):
+        cible, nouveau = self._graphe.obtenir_ou_ajouter(description, profondeur, chemin)
+        self._graphe.ajouter_arete(source, cible, action, list(self._requetes[-5:]))
+        if nouveau:
+            self._capturer(page, cible, self._dossier)
+            self._journal(f"  → {cible} {self._graphe.noeuds[cible]['titre']} (via {action['texte'][:40] or action['kind']})")
+            self._noter_adresses(page, cible, profondeur, chemin)
+
+    # ------------------------------------------------- 2. boutons
+    def _essayer_boutons(self, page, identifiant: str):
+        noeud = self._graphe.noeuds[identifiant]
+        actions = self._planifier(noeud, self._graphe, identifiant)
+        if not actions:
+            return
+        self._journal(f"[{identifiant}] {noeud['titre']} — {len(actions)} bouton(s) à essayer")
+        for action in actions:
+            if len(self._graphe) >= self.options.pages_max or self._temps_ecoule():
+                return
+            if not self._revenir(page, noeud):
+                self._journal(f"[{identifiant}] retour impossible, écran ignoré")
+                return
+            avant = self._decrire(page)
+            if not self._cliquer(page, action):
+                continue
+            nouvelle = self._decrire(page)
+            if self._ecran_vide(nouvelle) or self._session_perdue(page):
+                self._journal(f"  écran vide ignoré (via {action['texte'][:40] or action['kind']})")
+                continue
+            etape = {cle: action.get(cle, "") for cle in ("texte", "kind", "href", "type")}
+            if self._meme_ecran(avant, nouvelle):
+                # Menu déplié : même écran, mais peut-être de nouvelles adresses
+                self._graphe.ajouter_arete(identifiant, identifiant, action, [])
+                self._noter_adresses(page, identifiant, noeud["profondeur"], noeud["chemin"])
+            else:
+                self._ajouter(page, nouvelle, identifiant, noeud["profondeur"] + 1, noeud["chemin"] + [etape], action)
+            self._ouvrir_adresses(page)
+
+    @staticmethod
+    def _meme_ecran(a: dict, b: dict) -> bool:
+        """Vrai si seuls des liens ou des boutons ont changé (menu ouvert ou fermé)."""
+        def contenu(d):
+            return (empreinte.normaliser_url(d.get("url", "")), [t for t in d.get("titres", []) if empreinte.titre_informatif(t)],
+                    [empreinte._cle_formulaire(f) for f in d.get("formulaires", [])],
+                    [t.get("colonnes") for t in d.get("tableaux", [])], len(d.get("dialogues", [])))
+        return contenu(a) == contenu(b)
+
+    def _temps_ecoule(self) -> bool:
+        return time.monotonic() > self._fin
+
+    def _session_perdue(self, page) -> bool:
+        """Renvoyé vers la page de connexion."""
+        if not (self.options.utilisateur and self.options.mot_de_passe):
+            return False
+        login = empreinte.normaliser_url(self.options.login_url or "")
+        ici = empreinte.normaliser_url(page.url)
+        return (ici == login or "login" in ici.lower()) and page.locator("input[type=password]").filter(visible=True).count() > 0
+
+    def _attendre(self, page, delai_s: float = 8):
+        """Attend que les requêtes soient finies et que l'écran ne bouge plus.
+
+        « networkidle » ne suffit pas : quand une application change d'écran sans
+        recharger la page, il répond tout de suite et on décrivait l'écran d'avant.
+        """
+        fin, calme, precedent = time.monotonic() + delai_s, 0, None
+        while time.monotonic() < fin and calme < 2:
+            page.wait_for_timeout(200)
+            try:
+                etat = page.evaluate("() => location.href + '|' + document.querySelectorAll('*').length + '|' + (document.body?.innerText || '').length")
+            except Exception:
+                etat = None  # page en train de changer
+            calme = calme + 1 if etat and etat == precedent and not self._en_cours else 0
+            precedent = etat
+        for texte in self.options.texte_chargement:
+            try:
+                page.get_by_text(texte).filter(visible=True).first.wait_for(state="hidden", timeout=10000)
+            except Exception:
+                self._journal(f"  « {texte} » encore affiché après 10 s")
 
     def _planifier(self, description: dict, graphe: Graphe, identifiant: str) -> list[dict]:
         deja = {(a["action"]["kind"], a["action"]["texte"]) for a in graphe.aretes if a["source"] == identifiant}
@@ -275,7 +410,9 @@ class Decouvreur:
             type_, sure, raison = classif.classifier(action)
             if not sure or type_ in ("fermeture", "exclu"):
                 continue
-            if action.get("kind") == "lien" and not classif.est_interne(action.get("href", ""), self._origine):
+            if action.get("kind") == "lien":  # les adresses ont leur propre file
+                continue
+            if identifiant != "n1" and (action["kind"], action["texte"]) in self._communes:
                 continue
             if (action["kind"], action["texte"]) in deja:
                 continue
@@ -284,9 +421,10 @@ class Decouvreur:
                 continue
             vus.add(cle)
             candidats.append({**action, "type": type_, "sure": sure, "raison": raison})
-            if len(candidats) >= self.options.actions_max:
-                break
-        return candidats
+        # Les plus instructifs d'abord : formulaires, onglets, sections
+        ordre = ("ouverture", "onglet", "depliage", "etape", "recherche", "bouton")
+        candidats.sort(key=lambda a: ordre.index(a["type"]) if a["type"] in ordre else len(ordre))
+        return candidats[:self.options.actions_max]
 
     def _cliquer(self, page, action: dict) -> bool:
         self._requetes.clear()
@@ -311,7 +449,7 @@ class Decouvreur:
                 locator = page.locator(f'[data-qa-act="{candidat["i"]}"]').first
                 locator.scroll_into_view_if_needed(timeout=2000)
                 locator.click(timeout=5000)
-            capture.attendre_stable(page, 1500, list(self.options.texte_chargement))
+            self._attendre(page)
             if self.options.lenteur:
                 page.wait_for_timeout(min(self.options.lenteur, 2000))
             return True
@@ -322,32 +460,32 @@ class Decouvreur:
             return False
 
     def _revenir(self, page, noeud: dict) -> bool:
-        """Rejoue le chemin d'actions menant à cet écran depuis la racine.
-
-        On ne peut pas se contenter d'ouvrir l'URL : beaucoup d'écrans utiles
-        (panneaux, formulaires dépliés, onglets) n'ont pas d'URL propre.
-        """
+        """Rouvre l'écran dans son état de départ : sa dernière adresse connue, puis les clics qui suivent."""
         try:
-            if not noeud.get("chemin"):
-                if empreinte.normaliser_url(page.url) != empreinte.normaliser_url(noeud["url"]):
-                    page.goto(noeud["url"], wait_until="domcontentloaded", timeout=20000)
-                    capture.attendre_stable(page, 1500, list(self.options.texte_chargement))
-                return True
-            page.goto(self._url_racine, wait_until="domcontentloaded", timeout=25000)
-            capture.attendre_stable(page, 2000, list(self.options.texte_chargement))
-            for etape in noeud["chemin"]:
-                description = self._decrire(page)
-                candidat = next((a for a in description.get("actions", [])
-                                 if a.get("texte") == etape["texte"] and a.get("kind") == etape["kind"]),
-                                None)
-                if candidat is None:
-                    self._journal(f"  retour : action introuvable « {etape['texte'][:40]} »")
-                    return False
-                if not self._cliquer(page, {**candidat, "type": etape.get("type", "")}):
+            chemin = noeud.get("chemin") or []
+            debut = max((i for i, e in enumerate(chemin) if e.get("kind") == "lien" and e.get("href")), default=-1)
+            self._recharger(page, chemin[debut]["href"] if debut >= 0 else self._url_racine)
+            for etape in chemin[debut + 1:]:
+                if not self._cliquer(page, etape):
                     return False
             return True
-        except Exception:
+        except Exception as e:
+            self._journal(f"  retour en erreur : {type(e).__name__}")
             return False
+
+    def _recharger(self, page, url: str):
+        """Ouvre l'adresse en repartant d'une page neuve : sinon panneaux et menus restent ouverts."""
+        meme_document = page.url.split("#")[0] == url.split("#")[0] and "#" in url
+        page.goto(url, wait_until="domcontentloaded", timeout=25000)
+        if meme_document and self._rechargeable:
+            page.reload(wait_until="domcontentloaded", timeout=25000)
+        self._attendre(page)
+        if self._session_perdue(page):
+            if meme_document and self._rechargeable:
+                self._rechargeable = False  # cette application oublie la session quand on recharge
+            self._connecter(page, self._verrou)
+            page.goto(url, wait_until="domcontentloaded", timeout=25000)
+            self._attendre(page)
 
     # ------------------------------------------------------------------ outils
     def _decrire(self, page, stabiliser: bool = True) -> dict:
@@ -430,6 +568,8 @@ class Decouvreur:
             "parcours": liste,
             "parcours_statistiques": minage.statistiques(liste),
             "score": score,
+            "visite": {"menu": self._menu_trouve, "adresses_trouvees": len(self._vues), "adresses_ouvertes": self._ouvertes,
+                       "non_ouvertes": self._non_ouvertes, "limite": self._limite},
             "verrou": verrou.resume(),
             "erreurs": self._erreurs,
             "erreurs_detail": sorted(self._erreurs_detail.values(), key=lambda e: -e["occurrences"]),
@@ -446,7 +586,7 @@ class Decouvreur:
             encoding="utf-8")
         (dossier / "decouverte.json").write_text(
             json.dumps({cle: resultat[cle] for cle in
-                        ("version", "date", "url", "config", "score", "parcours_statistiques",
+                        ("version", "date", "url", "config", "score", "visite", "parcours_statistiques",
                          "erreurs", "erreurs_detail", "requetes_observees", "journal")},
                        ensure_ascii=False, indent=2), encoding="utf-8")
         (dossier / "verrou.json").write_text(

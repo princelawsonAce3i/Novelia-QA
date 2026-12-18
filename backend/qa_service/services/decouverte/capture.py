@@ -29,6 +29,7 @@ JS_DECRIRE = r"""
     options: e.tagName === 'SELECT' ? [...e.options].map(o => o.text.trim()) : null,
   });
 
+  const factice = e => /^\s*(#(?![\/!]).*|javascript:.*)?$/i.test(e.getAttribute('href') || '');
   const actions = [];
   const vus = new Set();
   for (const e of document.querySelectorAll('a[href], button, [role=button], [role=tab], summary, [aria-expanded]')) {
@@ -41,13 +42,13 @@ JS_DECRIRE = r"""
     const kind = role === 'tab' ? 'onglet'
       : e.tagName === 'SUMMARY' ? 'deplier'
       : e.hasAttribute('aria-expanded') ? 'deplier'
-      : e.tagName === 'A' ? 'lien'
+      : e.tagName === 'A' && !factice(e) ? 'lien'
       : type === 'submit' ? 'soumission'
       : 'bouton';
     const i = actions.length;
     e.setAttribute('data-qa-act', String(i));
     actions.push({
-      i, kind, texte, href: e.href || '',
+      i, kind, texte, href: e.tagName === 'A' && factice(e) ? '' : e.href || '',
       desactive: !!e.disabled || e.getAttribute('aria-disabled') === 'true',
       dans_formulaire: !!e.closest('form'),
     });
@@ -89,6 +90,20 @@ JS_DECRIRE = r"""
 def decrire_page(page: Page) -> dict:
     """Décrit l'état courant et marque les actions `data-qa-act` pour le clic."""
     return page.evaluate(JS_DECRIRE)
+
+
+JS_LIENS = r"""
+() => [...document.querySelectorAll('a[href]')].map(a => ({
+  href: a.href,
+  texte: (a.textContent || a.getAttribute('aria-label') || a.title || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+  tableau: !!a.closest('table, [role=row]'),
+})).filter((l, i, tous) => !/^\s*(#(?![\/!]).*|javascript:.*)?$/i.test(document.querySelectorAll('a[href]')[i].getAttribute('href') || ''))
+"""
+
+
+def lire_liens(page: Page) -> list[dict]:
+    """Toutes les adresses de la page, y compris celles des menus repliés."""
+    return page.evaluate(JS_LIENS)
 
 
 def attendre_stable(page: Page, delai_ms: int = 800, texte_chargement: list[str] | None = None) -> bool:

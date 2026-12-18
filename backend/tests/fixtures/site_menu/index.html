@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Application à menus repliés</title></head>
+<body>
+<nav id="menu"></nav><main id="vue"></main>
+<script>
+// Imite une application Angular : routes « #/ », menus repliés, données qui arrivent en retard
+const MENUS = { PROFILS: ['profils', 'droits', 'utilisateurs'], ETATS: ['etats/1', 'etats/2', 'impression'], ADMIN: ['banques', 'agences', 'journaux'] };
+const TARDIF = { OUTILS: ['exports', 'imports'] };   // sous-menu créé seulement à l'ouverture
+const vue = document.getElementById('vue');
+const groupe = (nom, pages, cree) => `<div><a href="#" aria-expanded="false" data-g="${nom}">${nom}</a>
+  <ul style="display:none">${cree ? pages.map(p => `<li><a href="#/app/${p}">${p}</a></li>`).join('') : ''}</ul></div>`;
+document.getElementById('menu').innerHTML = `<a href="#/app/home">ACCUEIL</a>`
+  + Object.entries(MENUS).map(([n, p]) => groupe(n, p, true)).join('') + Object.entries(TARDIF).map(([n, p]) => groupe(n, p, false)).join('')
+  + '<a href="#/logout">Déconnexion</a>';
+document.querySelectorAll('[data-g]').forEach(a => a.onclick = e => {
+  e.preventDefault();
+  const ul = a.nextElementSibling, ouvert = ul.style.display === 'none';
+  if (TARDIF[a.dataset.g]) ul.innerHTML = TARDIF[a.dataset.g].map(p => `<li><a href="#/app/${p}">${p}</a></li>`).join('');
+  ul.style.display = ouvert ? 'block' : 'none'; a.setAttribute('aria-expanded', ouvert);
+});
+async function afficher() {
+  const page = (location.hash || '#/app/home').slice(6);
+  if (location.hash === '#/logout') { document.body.innerHTML = '<h1>Session fermée</h1>'; return; }
+  await new Promise(r => setTimeout(r, 250));                    // l'ancien écran reste affiché un instant
+  await fetch('index.html?lent=' + page);
+  vue.innerHTML = `<h1>Page ${page.replace('/1', ' un').replace('/2', ' deux')}</h1>`
+    + (page === 'banques' ? `<button id="plus">Nouvelle banque</button><button onclick="fetch('/valider',{method:'POST'})">Valider la journée</button>
+       <div id="f"></div><table><thead><tr><th>Banque</th></tr></thead><tbody>${[1, 2, 3, 4].map(i => `<tr><td><a href="#/app/banque/${i}">Banque ${i}</a></td></tr>`).join('')}</tbody></table>` : '');
+  const plus = document.getElementById('plus');
+  if (plus) plus.onclick = () => { document.getElementById('f').innerHTML = '<form><h2>Création de banque</h2><label>Nom<input name="nom" required></label><button type="submit">Enregistrer</button></form>'; };
+}
+addEventListener('hashchange', afficher); afficher();
+</script></body></html>

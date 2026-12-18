@@ -537,7 +537,8 @@ def _analyser_decouverte(a: dict, dossier: pathlib.Path, journal: str):
             continue
         nom = nettoyer_titre(n.get("titre", ""), "Écran sans titre")
         capture = f"captures/{n['id']}.png"
-        e = ecrans.setdefault(nom, {"nom": nom, "formulaires": 0, "listes": 0, "actions": 0, "capture": ""})
+        # Deux pages peuvent porter le même titre ; un panneau ouvert garde l'adresse de sa page
+        e = ecrans.setdefault((nom, n.get("url", "")), {"nom": nom, "formulaires": 0, "listes": 0, "actions": 0, "capture": ""})
         e["formulaires"] = max(e["formulaires"], len(n.get("formulaires", [])))
         e["listes"] = max(e["listes"], len(n.get("tableaux", [])))
         e["actions"] = max(e["actions"], len(n.get("actions", [])))
@@ -563,8 +564,14 @@ def _analyser_decouverte(a: dict, dossier: pathlib.Path, journal: str):
     if RESEAU.search(journal) or perdus:
         detail = f" {_pluriel(perdus, 'écran repéré n’a', 'écrans repérés n’ont')} pas pu être visité{'s' if perdus > 1 else ''} en détail." if perdus else ""
         a["non_verifies"].append("L'application a cessé de répondre par moments : la carte est partielle." + detail)
-    a["non_verifies"].append("Les écrans que l'outil n'a pas atteints : la visite est limitée en profondeur et en nombre "
-                             "d'écrans. Un écran absent de cette carte n'est pas un écran absent de l'application.")
+    a["visite"] = visite = _json(dossier / "decouverte.json", {}).get("visite") or {}
+    if visite.get("limite"):
+        a["non_verifies"].append(f"La visite s'est arrêtée avant la fin : {visite['limite']}.")
+    if visite.get("non_ouvertes"):
+        noms = ", ".join(_sans_parametres(u).split("#/")[-1] for u in visite["non_ouvertes"][:8])
+        a["non_verifies"].append(f"{_pluriel(len(visite['non_ouvertes']), 'page')} que l'outil n'a pas pu lire : {noms}.")
+    a["non_verifies"].append("Les écrans accessibles seulement après un enregistrement, un paiement ou avec un autre compte. "
+                             "Un écran absent de cette carte n'est pas un écran absent de l'application.")
     a["chiffres"] = [(len(a["ecrans"]), "écrans différents" if len(a["ecrans"]) > 1 else "écran trouvé", "bleu"),
                      (sum(e["formulaires"] for e in a["ecrans"]), "formulaires repérés", "vert"),
                      (sum(e["listes"] for e in a["ecrans"]), "listes repérées", "orange")]
@@ -584,8 +591,10 @@ def _verdict(a: dict, execution: dict) -> dict:
         suite = (f"{_pluriel(n, 'type d’erreur', 'types d’erreurs')} du serveur relevé{'s' if n > 1 else ''} pendant la visite."
                  if n else "Aucune erreur du serveur relevée pendant la visite.")
         return {"couleur": "orange" if hautes else "bleu",
-                "titre": f"{_pluriel(len(a['ecrans']), 'écran cartographié', 'écrans cartographiés')} (visite partielle)",
-                "texte": suite + " L'application peut contenir d'autres écrans. Une cartographie ne remplace pas un test."}
+                "titre": _pluriel(len(a["ecrans"]), "écran cartographié", "écrans cartographiés")
+                         + ("" if a.get("visite") and not a["visite"]["limite"] else " (visite partielle)"),
+                "texte": (f"{a['visite']['adresses_ouvertes']} pages ouvertes sur {a['visite']['adresses_trouvees']} adresses trouvées. "
+                          if a.get("visite") else "") + suite + " L'application peut contenir d'autres écrans. Une cartographie ne remplace pas un test."}
     non_conformes = sum(c["etat"] == "ko" for c in a["cahier"])
     if non_conformes:
         autres = n - non_conformes

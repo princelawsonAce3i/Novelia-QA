@@ -226,9 +226,10 @@ def _decouvrir(execution, profil, lignes, dossier, masquer):
     lignes.append(f"Découverte : {profil['nom']} ({profil['url']})")
     try:
         profondeur = int(os.environ.get("QA_DECOUVERTE_PROFONDEUR", "2"))
-        pages = int(os.environ.get("QA_DECOUVERTE_PAGES", "20"))
+        pages = int(os.environ.get("QA_DECOUVERTE_PAGES", "150"))
         actions_max = int(os.environ.get("QA_DECOUVERTE_ACTIONS", "8"))
-        lignes.append(f"Budget : profondeur {profondeur}, {pages} écrans, {actions_max} actions par écran")
+        minutes = float(os.environ.get("QA_DECOUVERTE_MINUTES", "15"))
+        lignes.append(f"Limites : {pages} écrans, {minutes:g} minutes, {actions_max} boutons par écran")
         options = moteur.Options(
             url=profil["url"],
             login_url=profil.get("login_url") or "",
@@ -246,6 +247,7 @@ def _decouvrir(execution, profil, lignes, dossier, masquer):
             profondeur_max=profondeur,
             pages_max=pages,
             actions_max=actions_max,
+            minutes_max=minutes,
             headless=os.environ.get("QA_DECOUVERTE_VISIBLE", "0") != "1",
             captures=True,
         )

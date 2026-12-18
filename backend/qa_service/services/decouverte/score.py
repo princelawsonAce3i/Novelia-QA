@@ -21,11 +21,14 @@ def calculer(graphe, parcours: list[dict], verrou, erreurs: list[str],
              erreurs_detail: list[dict] | None = None) -> dict:
     stats = graphe.statistiques()
 
+    racine = next(iter(graphe.noeuds.values()), None)
+    menu = {(a["texte"], a["kind"]) for a in (racine or {}).get("actions", [])}
     actions_sures = {
         (n["id"], a["texte"], a["kind"])
         for n in graphe.noeuds.values()
         for a in n["actions"]
         if a.get("sure") and a.get("type") not in ("fermeture", "exclu")
+        and (n is racine or (a["texte"], a["kind"]) not in menu)  # le menu, présent partout, compte une fois
     }
     actions_cliquees = {
         (a["source"], a["action"]["texte"], a["action"]["kind"])

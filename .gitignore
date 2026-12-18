@@ -30,3 +30,6 @@ frontend/.next/
 frontend/out/
 frontend/next-env.d.ts
 *.tsbuildinfo
+
+# Paquet d'installation fabriqué par preparer_paquet.ps1
+dist/

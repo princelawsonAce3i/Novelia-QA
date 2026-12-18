@@ -80,8 +80,10 @@ Il répond à la question « que sait-on faire sur cette application ? » avant 
 
 - Se connecte avec le compte du profil (sélecteurs du profil, sinon détection du formulaire).
 - Décrit chaque écran : actions, formulaires et champs, tableaux, dialogues, titres.
-- **Clique** les actions sans risque (liens, onglets, boutons d'ouverture, étapes, recherche),
+- **Ouvre toutes les adresses** des menus, même repliés, puis celles trouvées dans chaque page (une seule ligne par tableau).
+- **Clique** ensuite les boutons sans risque (onglets, ouverture de formulaire, étapes, recherche),
   et **jamais** les envois, suppressions, paiements, déconnexions.
+- Attend que les requêtes soient finies et que l'écran ne bouge plus avant de le décrire. Un menu déplié n'est pas un nouvel écran.
 - Rejoue le chemin d'actions de chaque écran : les panneaux et formulaires dépliés, qui n'ont pas d'URL propre, sont donc explorés.
 - Construit un graphe d'états et en extrait des **parcours candidats** (`consultation`, `formulaire`, `assistant`, `gestion`)
   avec criticité, confiance, oracle et source.
@@ -106,7 +108,7 @@ python -m qa_service.services.decouverte --url https://192.168.1.94 --login-url 
 ```
 
 Budget de la découverte lancée depuis le service (variables d'environnement) :
-`QA_DECOUVERTE_PAGES` (défaut 20), `QA_DECOUVERTE_ACTIONS` (8), `QA_DECOUVERTE_PROFONDEUR` (2),
+`QA_DECOUVERTE_PAGES` (défaut 150), `QA_DECOUVERTE_MINUTES` (15), `QA_DECOUVERTE_ACTIONS` (8), `QA_DECOUVERTE_PROFONDEUR` (2),
 `QA_DECOUVERTE_VISIBLE=1` pour voir Chrome (sinon sans fenêtre).
 
 ## Deux modes : règles, puis IA
@@ -171,6 +173,15 @@ Le fichier `automation/conftest.py` contient un **verrou lecture seule** actif s
 
 Si une page utilise un `POST` juste pour **lire** (une recherche par exemple), il sera bloqué.
 Après vérification, on peut l'autoriser via `NOVELIA_POST_LECTURE` dans `.env`.
+
+## Installer sur un autre PC
+
+```powershell
+.\preparer_paquet.ps1
+```
+
+Crée `dist\NoveliaQA.zip` : page déjà construite, sans mot de passe, rapport ni test enregistré. Sur l'autre PC : extraire,
+double-cliquer sur `Installer Novelia QA`, puis sur le raccourci du bureau. Il faut Google Chrome et internet ; Node.js est inutile, sauf pour l'IA.
 
 ## Mise en place (une seule fois)
 

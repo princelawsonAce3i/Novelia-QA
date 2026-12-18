@@ -1,0 +1,14 @@
+﻿NOVELIA QA - Installation
+
+Il faut : Windows 10 ou 11, Google Chrome et une connexion internet.
+
+1. Extrais tout le dossier NoveliaQA (clic droit sur le zip, Extraire tout).
+2. Double-clique sur "Installer Novelia QA".
+3. Double-clique sur le raccourci "Novelia QA" du bureau : la page s'ouvre dans le navigateur.
+4. Ajoute ton application (adresse, compte de test), puis "Lancer le test".
+
+Les mots de passe restent sur ce PC, chiffrés avec ta session Windows.
+Pour arrêter : ferme la fenêtre bleue.
+Pour mettre à jour : relance l'installation avec le nouveau paquet. Tes applications et rapports sont gardés.
+
+L'écriture des tests par l'IA est facultative. Elle demande Node.js et OpenCode, plus une clé dans Réglages.

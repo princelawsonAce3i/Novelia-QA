@@ -66,9 +66,9 @@ def test_un_titre_de_donnees_ne_change_pas_l_empreinte():
 def test_deux_liens_vers_le_meme_ecran_ne_font_qu_un_noeud(exploration_dedup):
     rapports = _noeuds_vers(exploration_dedup, "rapport.html")
     assert len(rapports) == 1, [n["titre"] for n in rapports]
-    # Les deux libellés ont bien été cliqués : c'est la déduplication qui évite le doublon.
+    # « Rapport A » et « Rapport B » mènent à la même adresse : elle n'est ouverte qu'une fois.
     libelles = {a["action"]["texte"] for a in exploration_dedup["carte"]["aretes"]}
-    assert {"Rapport A", "Rapport B"} <= libelles
+    assert len({"Rapport A", "Rapport B"} & libelles) == 1
 
 
 def test_un_ecran_totalement_vide_n_est_pas_compte(exploration_dedup):
